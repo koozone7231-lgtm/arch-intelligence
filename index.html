@@ -200,7 +200,9 @@
     box-shadow: 0 10px 24px -14px rgba(15,23,32,.35);
     transition: box-shadow .6s ease, border-color .6s ease;
   }
-  .us-card.is-side { cursor: pointer; }
+  @property --hs { syntax: '<number>'; inherits: false; initial-value: 1; }
+  .us-card { --hs: 1; transition: box-shadow .6s ease, border-color .6s ease, --hs .45s var(--ease); }
+  .us-card.is-active, .us-card.is-side { cursor: pointer; }
   .us-card.is-hidden { pointer-events: none; }
   .us-card.is-active {
     border-color: #318BFA;
@@ -224,8 +226,9 @@
   .us-badge b { font-weight: 800; }
   .us-hint { right: 18px; bottom: 18px; font-size: 12px; }
   .us-card.is-active .us-badge { opacity: 1; }
-  .us-card.is-active .us-hint { opacity: .85; }
-  .usage-slider:hover .us-card.is-active .us-hint { opacity: 1; }
+  .us-card.is-active .us-hint { opacity: .8; }
+  .us-hint { transition: opacity .5s ease, transform .35s cubic-bezier(.22,1,.36,1), background-color .35s ease; }
+  .us-card.is-active:hover .us-hint { opacity: 1; transform: translateX(-3px); background: rgba(49,139,250,.88); transition-delay: 0s; }
   .usage-slider:focus-visible .us-card.is-active { box-shadow: 0 0 0 4px rgba(49,139,250,.35); }
   .us-controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 4px; }
   .us-dots { display: flex; justify-content: center; align-items: center; gap: 8px; }
@@ -559,7 +562,7 @@
     .sim-poster:hover img { transform: scale(1.04); }
     /* 캐러셀 */
     .us-card.is-active:hover img { transform: scale(1.04); filter: saturate(1.06); }
-    .us-card.is-active:hover { box-shadow: 0 32px 60px -26px rgba(15,23,32,.5), 0 0 0 5px rgba(49,139,250,.1); }
+    .us-card.is-active:hover { --hs: 1.025; box-shadow: 0 32px 60px -26px rgba(15,23,32,.5), 0 0 0 5px rgba(49,139,250,.1); }
     .us-card.is-side:hover img { transform: scale(1.05); filter: brightness(1.08); }
     .us-dots button:not(.is-active):hover { transform: scale(1.4); background: #a9b4c2; }
     .us-nav:hover { transform: scale(1.08); color: #fff; background: #318BFA; border-color: #318BFA; box-shadow: 0 8px 20px rgba(49,139,250,.35); }
@@ -1219,7 +1222,7 @@
       // 크기: 정면 1.0 → 옆 0.90 → 뒤 0.82 / 투명도: 정면 1 → 옆 0.42 → 뒤 0 (회전·이동과 같은 진행값으로 동시에 변함)
       const sc = ao <= 1 ? 1 - 0.10 * ao : 0.90 - 0.08 * Math.min(ao - 1, 1);
       const op = ao <= 1 ? 1 - 0.58 * ao : Math.max(0, 0.42 * (2 - ao));
-      card.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${(o * STEP).toFixed(3)}deg) scale(${sc.toFixed(4)})`;
+      card.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${(o * STEP).toFixed(3)}deg) scale(calc(${sc.toFixed(4)} * var(--hs, 1)))`;
       card.style.opacity = op.toFixed(3);
       card.style.zIndex = String(Math.round(100 - ao * 30));
       card.style.visibility = ao >= 2.4 ? 'hidden' : '';   // 원통 뒤편(완전히 투명한 자리)만 생략
@@ -1251,8 +1254,9 @@
     target = newTarget; from = pos; t0 = performance.now();
     if (!raf) raf = requestAnimationFrame(frame);
   }
-  const step = (d) => { const base = raf ? target : Math.round(pos); go(Math.max(Math.round(pos) - 2, Math.min(Math.round(pos) + 2, base + d))); };
-  const toIndex = (i) => { const cur = idx(target); let d = ((i - cur) % N + N) % N; if (d > N / 2) d -= N; go(target + d); };
+  // 회전 중에는 추가 클릭을 무시해서 전환이 겹치지 않게 함 (드래그는 언제든 가능)
+  const step = (d) => { if (raf) return; go(Math.round(pos) + d); };
+  const toIndex = (i) => { if (raf) return; const cur = idx(target); let d = ((i - cur) % N + N) % N; if (d > N / 2) d -= N; go(target + d); };
 
   // 드래그·스와이프: 손가락을 따라 원통이 실시간으로 돌아감
   let sx = null, dx = 0, pid = null, moved = false, p0 = 0;
@@ -1280,10 +1284,11 @@
   track.addEventListener('pointerup', end);
   track.addEventListener('pointercancel', end);
 
-  // 클릭: 옆 사진 → 그 사진이 정면으로, 그 외에는 왼쪽 절반 = 이전, 오른쪽 절반 = 다음
+  // 클릭: 가운데 사진 = 다음, 옆 사진 = 그 사진이 정면으로, 사진 밖 빈 곳은 왼쪽 = 이전 / 오른쪽 = 다음
   track.addEventListener('click', (e) => {
     if (moved) { moved = false; return; }
     const card = e.target.closest('.us-card');
+    if (card && card.classList.contains('is-active')) return step(1);
     if (card && card.classList.contains('is-side')) { const o = Math.round(wrap(cards.indexOf(card) - pos)); return step(o); }
     const r = track.getBoundingClientRect();
     step(e.clientX < r.left + r.width / 2 ? -1 : 1);
