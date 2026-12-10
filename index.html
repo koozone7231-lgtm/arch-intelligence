@@ -180,14 +180,16 @@
   /* 사용 예시 캐러셀: 가운데 카드 + 양옆 카드가 살짝 겹쳐 보이는 구조 */
   .usage-slider {
     --w: .8;          /* 가운데 카드 너비 (캐러셀 너비 대비) */
-    --s: .86;         /* 옆 카드 크기 */
+    --s: .92;         /* 옆 카드 크기 */
+    --rot: 12deg;     /* 옆 카드 기울기 (Y축) */
     --peek: .12;      /* 옆 카드가 가운데 카드 밖으로 보이는 비율 (옆 카드 너비 대비) */
     --shift: calc(.5 - var(--s) / 2 + var(--peek) * var(--s));
-    --ease: cubic-bezier(.22,.61,.36,1);
+    --ease: cubic-bezier(.22,1,.36,1);
     position: relative; outline: none;
   }
   .us-track {
     position: relative; padding: 14px 0 22px; cursor: grab;
+    perspective: 1600px; perspective-origin: 50% 50%;
     touch-action: pan-y; user-select: none; -webkit-user-select: none;
   }
   .us-track.is-dragging { cursor: grabbing; }
@@ -196,14 +198,15 @@
     position: absolute; top: 14px; left: 50%; width: calc(var(--w) * 100%); aspect-ratio: 4 / 3;
     border-radius: 30px; overflow: hidden; background: #0f1720; background-clip: padding-box;
     border: 2.5px solid transparent;
-    transform: translateX(calc(-50% + var(--off, 0) * var(--shift) * 100% + var(--drag, 0px))) scale(var(--sc, 1));
+    transform: translateX(calc(-50% + var(--off, 0) * var(--shift) * 100% + var(--drag, 0px)))
+               translateZ(var(--tz, 0px)) rotateY(calc(var(--off, 0) * var(--rot))) scale(var(--sc, 1));
+    transform-style: preserve-3d; backface-visibility: hidden; will-change: transform;
     opacity: var(--op, 1); z-index: var(--z, 1);
     box-shadow: 0 10px 24px -14px rgba(15,23,32,.35);
-    transition: transform .55s var(--ease), opacity .55s var(--ease), box-shadow .55s var(--ease), border-color .4s ease;
+    transition: transform .68s var(--ease), opacity .68s var(--ease), box-shadow .5s var(--ease), border-color .4s ease;
   }
-  .us-card.is-side { --sc: var(--s); --op: .55; --z: 2; cursor: pointer; }
-  .us-card.is-side:hover { --op: .75; }
-  .us-card.is-hidden { --sc: calc(var(--s) * .92); --op: 0; --z: 1; pointer-events: none; }
+  .us-card.is-side { --sc: var(--s); --tz: -60px; --op: .55; --z: 2; cursor: pointer; }
+  .us-card.is-hidden { --sc: calc(var(--s) * .92); --tz: -120px; --op: 0; --z: 1; pointer-events: none; }
   .us-card.is-active {
     --z: 3; border-color: #318BFA;
     box-shadow: 0 26px 50px -24px rgba(15,23,32,.45), 0 0 0 5px rgba(49,139,250,.08);
@@ -212,6 +215,7 @@
   .us-card img {
     width: 100%; height: 100%; object-fit: cover; display: block;
     -webkit-user-drag: none; pointer-events: none;
+    transition: transform .6s var(--ease), filter .4s ease;
   }
   .us-card:nth-child(3) img { object-position: 62% 50%; }
   .us-card:nth-child(4) img { object-position: 55% 50%; }
@@ -228,11 +232,18 @@
   .us-card.is-active .us-hint { opacity: .85; }
   .usage-slider:hover .us-card.is-active .us-hint { opacity: 1; }
   .usage-slider:focus-visible .us-card.is-active { box-shadow: 0 0 0 4px rgba(49,139,250,.35); }
-  .us-dots { display: flex; justify-content: center; gap: 8px; margin-top: 4px; }
+  .us-controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 4px; }
+  .us-dots { display: flex; justify-content: center; align-items: center; gap: 8px; }
   .us-dots button {
     width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
-    background: #d5dae1; transition: width .45s var(--ease), background .45s var(--ease);
+    background: #d5dae1; transition: width .45s var(--ease), background .3s ease, transform .25s var(--ease);
   }
+  .us-nav {
+    width: 38px; height: 38px; display: grid; place-items: center; padding: 0; cursor: pointer;
+    border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+    transition: transform .25s var(--ease), color .25s ease, border-color .25s ease, box-shadow .25s ease;
+  }
+  .us-nav svg { width: 16px; height: 16px; transition: transform .25s var(--ease); }
   .us-dots button.is-active { width: 30px; background: #318BFA; }
   @media (max-width: 1024px) { .usage-slider { --w: .78; --peek: .09; } }
   @media (max-width: 560px) {
@@ -241,7 +252,7 @@
     .us-badge { left: 12px; top: 12px; font-size: 12px; padding: 5px 10px; }
     .us-hint { right: 12px; bottom: 12px; font-size: 11px; padding: 5px 10px; }
   }
-  @media (prefers-reduced-motion: reduce) { .us-card, .us-dots button { transition-duration: .01s; } }
+  @media (prefers-reduced-motion: reduce) { .usage-slider { --rot: 0deg; } .us-card, .us-dots button { transition-duration: .01s; } }
   .steps { list-style: none; }
   .steps li { cursor: pointer; }
   .steps li > * { transition: opacity .35s ease; }
@@ -531,6 +542,46 @@
     .events li { flex-wrap: wrap; }
     .events li span { margin-left: 22px; text-align: left; width: 100%; }
   }
+
+  /* ---------- 공통 인터랙션: 호버 확대·그림자, 클릭 눌림 ---------- */
+  :root { --ix-ease: cubic-bezier(.22,1,.36,1); }
+  .btn, .menu .cta-link, .tool, .model-tabs button, .radio-group .opt, .link-3d, .burger, .us-nav, .us-dots button {
+    transition: transform .25s var(--ix-ease), box-shadow .25s ease, background-color .25s ease, border-color .25s ease, color .25s ease;
+  }
+  .link-3d { display: inline-block; }
+  @media (min-width: 861px) { .menu .cta-link { display: inline-block; } }
+  .set, .set-item .shot, .plan-visual, .sim-frame { transition: transform .45s var(--ix-ease), box-shadow .45s ease, border-color .3s ease; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover, .menu .cta-link:hover { transform: scale(1.04); }
+    .btn-primary:hover { box-shadow: 0 12px 28px rgba(46,139,255,.38); }
+    .btn-outline:hover, .btn-ghost:hover { box-shadow: 0 10px 24px rgba(15,23,32,.16); }
+    .tool:hover, .model-tabs button:hover, .radio-group .opt:hover { transform: scale(1.04); box-shadow: 0 6px 16px rgba(15,23,32,.12); }
+    .link-3d:hover { transform: translateX(3px); }
+    .burger:hover { transform: scale(1.08); }
+    .set:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+    .set-item:hover .shot { box-shadow: 0 12px 26px -12px rgba(15,23,32,.3); }
+    .plan:hover .plan-visual { box-shadow: 0 12px 26px -12px rgba(15,23,32,.25); }
+    .sim-poster:hover img { transform: scale(1.04); }
+    /* 캐러셀 */
+    .us-card.is-active:hover img { transform: scale(1.04); filter: saturate(1.06); }
+    .us-card.is-active:hover { box-shadow: 0 32px 60px -26px rgba(15,23,32,.5), 0 0 0 5px rgba(49,139,250,.1); }
+    .us-card.is-side:hover { --op: .78; --sc: calc(var(--s) * 1.03); }
+    .us-dots button:not(.is-active):hover { transform: scale(1.4); background: #a9b4c2; }
+    .us-nav:hover { transform: scale(1.08); color: #fff; background: #318BFA; border-color: #318BFA; box-shadow: 0 8px 20px rgba(49,139,250,.35); }
+    .us-nav.prev:hover svg { transform: translateX(-2px); }
+    .us-nav.next:hover svg { transform: translateX(2px); }
+  }
+  .btn:active, .menu .cta-link:active, .tool:active, .model-tabs button:active, .radio-group .opt:active,
+  .burger:active, .us-nav:active, .us-dots button:active, .link-3d:active {
+    transform: scale(.97); transition-duration: .08s;
+  }
+  .set:active, .set-item .shot:active { transform: scale(.985); transition-duration: .1s; }
+  @media (prefers-reduced-motion: reduce) {
+    .btn, .menu .cta-link, .tool, .model-tabs button, .radio-group .opt, .link-3d, .burger, .us-nav, .us-dots button,
+    .set, .set-item .shot, .plan-visual, .us-card img { transition-duration: .01s !important; }
+    .btn:hover, .menu .cta-link:hover, .tool:hover, .model-tabs button:hover, .radio-group .opt:hover, .set:hover,
+    .us-card.is-active:hover img, .sim-poster:hover img { transform: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -714,10 +765,14 @@
             <span class="us-hint" aria-hidden="true">Click to explore →</span>
           </div>
         </div>
-        <div class="us-dots" role="tablist" aria-label="이미지 선택">
-          <button type="button" class="is-active" aria-label="01 청사진 투사"></button>
-          <button type="button" aria-label="02 배선·배관 안내"></button>
-          <button type="button" aria-label="03 오차 경고"></button>
+        <div class="us-controls">
+          <button type="button" class="us-nav prev" aria-label="이전 이미지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div class="us-dots" role="tablist" aria-label="이미지 선택">
+            <button type="button" class="is-active" aria-label="01 청사진 투사"></button>
+            <button type="button" aria-label="02 배선·배관 안내"></button>
+            <button type="button" aria-label="03 오차 경고"></button>
+          </div>
+          <button type="button" class="us-nav next" aria-label="다음 이미지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
         </div>
       </div>
       <ol class="steps">
@@ -1184,6 +1239,8 @@
     if (e.key === 'ArrowLeft') { show(cur - 1, -1); e.preventDefault(); }
   });
   dots.forEach((el, k) => el.addEventListener('click', () => show(k)));
+  root.querySelector('.us-nav.prev').addEventListener('click', () => show(cur - 1, -1));
+  root.querySelector('.us-nav.next').addEventListener('click', () => show(cur + 1, 1));
   items.forEach((el, k) => el.addEventListener('click', () => show(k)));
   cards.forEach((card) => card.classList.add('no-anim'));
   show(0);
