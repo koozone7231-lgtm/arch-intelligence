@@ -368,6 +368,11 @@
   .tool:hover { border-color: var(--holo); color: var(--holo); }
   .tool[aria-pressed="true"] { background: var(--holo); border-color: var(--holo); color: #fff; }
   .tool.sq { padding: 0; width: 40px; }
+  .presets { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.82); border: 1px solid var(--line); backdrop-filter: blur(8px); }
+  .presets button { border: 0; background: transparent; font-family: inherit; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--ink-3); padding: 6px 9px; border-radius: 10px; cursor: pointer; transition: .2s; }
+  .presets button:hover, .presets button.on { background: var(--holo); color: #fff; }
+  .stage:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; border: 0; }
+  .stage:-webkit-full-screen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; border: 0; }
 
   .hs {
     position: absolute; left: 0; top: 0; z-index: 2; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0;
@@ -410,6 +415,8 @@
     .type-tabs button { padding: 5px 12px; }
     .tools { left: 12px; right: 12px; bottom: 12px; }
     .tool { padding: 0; width: 40px; }
+    .presets { right: 8px; gap: 2px; padding: 3px; }
+    .presets button { font-size: 10px; padding: 4px 6px; }
     .spec-card { padding: 28px 22px; }
   }
 
@@ -710,7 +717,17 @@
             <button class="tool sq" id="btnOut" title="축소" aria-label="축소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
             <button class="tool sq" id="btnIn" title="확대" aria-label="확대"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
             <button class="tool sq" id="btnReset" title="시점 초기화" aria-label="시점 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+            <button class="tool sq" id="btnFull" title="전체 화면" aria-label="전체 화면" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
           </div>
+        </div>
+        <div class="presets" role="group" aria-label="시점 프리셋">
+          <button type="button" data-preset="front">FRONT</button>
+          <button type="button" data-preset="back">BACK</button>
+          <button type="button" data-preset="left">LEFT</button>
+          <button type="button" data-preset="right">RIGHT</button>
+          <button type="button" data-preset="top">TOP</button>
+          <button type="button" data-preset="bottom">BOTTOM</button>
+          <button type="button" data-preset="q">3/4</button>
         </div>
       </div>
 
@@ -1156,10 +1173,12 @@
     camera.position.copy(HOME);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.dampingFactor = 0.08;
-    controls.enablePan = false; controls.enableZoom = false;   // 페이지 스크롤을 막지 않도록 휠 확대는 끔
-    controls.minPolarAngle = 0.25; controls.maxPolarAngle = Math.PI / 2 + 0.25;
+    controls.enablePan = true; controls.screenSpacePanning = true;   // 오른쪽 드래그로 이동
+    controls.enableZoom = false;   // 페이지 스크롤을 막지 않도록 휠 확대는 전체 화면에서만 켬
+    controls.minPolarAngle = 0.01; controls.maxPolarAngle = Math.PI - 0.01;   // 위·아래에서도 볼 수 있게
     controls.autoRotate = true; controls.autoRotateSpeed = 1.4;
-    const MIN_D = 14, MAX_D = 42;
+    const MIN_D = 9, MAX_D = 42;
+    controls.minDistance = MIN_D; controls.maxDistance = MAX_D;
 
     /* ---------- 재질 ---------- */
     const M = {
@@ -1444,180 +1463,207 @@
       const s = mesh(new THREE.CylinderGeometry(r, r, 0.08, 6), P.screwMat, x, y, z); s.rotation.x = Math.PI / 2; return s;
     }
 
-    /* ---------- Pro: 산업용 고글형 ---------- */
+    /* ---------- Pro: 산업용 AR 고글 (레퍼런스 4면도 기준 재구성) ---------- */
+    // 곡선(점 배열)을 따라 직사각형 단면을 쓸어 만든 띠. up(i) = 단면의 '세로' 방향, 나머지는 바깥(수평 법선)
+    function sweepRect(pts, h, d, upFn) {
+      const n = pts.length, pos = [], uv = [], idx = [];
+      let len = 0; const L = [0];
+      for (let i = 1; i < n; i++) { len += pts[i].distanceTo(pts[i - 1]); L.push(len); }
+      const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        T.subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+        if (upFn) { B.copy(upFn(i, T)); N.crossVectors(T, B).normalize(); B.crossVectors(N, T).normalize(); }
+        else { N.set(pts[i].x, 0, pts[i].z).normalize(); B.crossVectors(N, T).normalize(); N.crossVectors(T, B).normalize(); }
+        // 4 모서리: (+B+N) (+B-N) (-B-N) (-B+N), 각 면마다 정점을 따로 두어 각진 음영
+        const c = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([b, nn]) => pts[i].clone().addScaledVector(B, b * h / 2).addScaledVector(N, nn * d / 2));
+        for (let f = 0; f < 4; f++) {
+          const a = c[f], b = c[(f + 1) % 4];
+          pos.push(a.x, a.y, a.z, b.x, b.y, b.z); uv.push(L[i] / len, f === 3 ? 1 : 0, L[i] / len, f === 3 ? 0 : 1);
+        }
+      }
+      for (let i = 0; i < n - 1; i++) for (let f = 0; f < 4; f++) {
+        const a = i * 8 + f * 2, b = a + 8;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals(); geo.userData.length = len;
+      return geo;
+    }
+    // 수직 방향 띠(스트랩): 바깥면/안쪽면 + 위아래 두께, UV는 길이 방향 0~1
+    function ribbon(pts, h, d) {
+      return sweepRect(pts, h, d, () => new THREE.Vector3(0, 1, 0));
+    }
+    // 옆면 실루엣(z, y)을 x 두께로 밀어낸 블록 (x0 ~ x0 + w)
+    function profileBlock(zy, r, w, x0, mat, bevel = 0.06) {
+      const geo = new THREE.ExtrudeGeometry(roundedPoly(zy, r), { depth: w - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
+      geo.rotateY(-Math.PI / 2);   // shape x → world z, extrude → world -x
+      geo.translate(x0 + w - bevel, 0, 0);
+      geo.userData.chamfer = true;
+      return new THREE.Mesh(geo, mat);
+    }
+
     function buildPro() {
       const g = new THREE.Group();
-      const R = 8.4, HALF = 1.1;
-      // 투명 보호 바이저 — 하단 곡선: 양 끝은 살짝 올라가고, 가운데는 코 모양으로 둥글게 파임
-      const TOP = 1.2, BASE = -4.4, NOSE_W = 0.13, NOSE_H = 2.0;
-      const bottomY = (t) => {
-        const u = t / HALF, k = t / NOSE_W;
-        return BASE + 0.9 * u ** 4 - 0.25 * Math.sin(Math.PI * Math.abs(u)) + NOSE_H / (1 + k ** 4);
-      };
-      const atArc = (r, t, y) => new THREE.Vector3(r * Math.sin(t), y, r * Math.cos(t));
-      {
-        const COLS = 200, ROWS = 14, pos = [], uv = [], idx = [];
-        for (let i = 0; i <= COLS; i++) {
-          const t = -HALF + 2 * HALF * i / COLS, yb = bottomY(t);
-          for (let j = 0; j <= ROWS; j++) {
-            const y = yb + (TOP - yb) * j / ROWS;
-            pos.push(R * Math.sin(t), y, R * Math.cos(t)); uv.push(i / COLS, j / ROWS);
-          }
-        }
-        for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
-          const a = i * (ROWS + 1) + j, b = a + ROWS + 1;
-          idx.push(a, b, a + 1, b, b + 1, a + 1);
-        }
-        const vg = new THREE.BufferGeometry();
-        vg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        vg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        vg.setIndex(idx); vg.computeVertexNormals();
-        g.add(new THREE.Mesh(vg, M.visor));
-        // 바이저 둘레의 짙은 반투명 프레임 (아래 가장자리를 따라 띠 모양)
-        const fp = [], fi = [], FW = 0.5, FC = 200;
-        for (let i = 0; i <= FC; i++) {
-          const t = -HALF + 2 * HALF * i / FC, yb = bottomY(t), rr = R + 0.03;
-          fp.push(rr * Math.sin(t), yb - 0.04, rr * Math.cos(t), rr * Math.sin(t), yb + FW, rr * Math.cos(t));
-        }
-        for (let i = 0; i < FC; i++) { const a = i * 2; fi.push(a, a + 2, a + 1, a + 2, a + 3, a + 1); }
-        const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setIndex(fi); fg.computeVertexNormals();
-        const smoke = new THREE.MeshPhysicalMaterial({ color: 0x2a3038, roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
-        g.add(new THREE.Mesh(fg, smoke));
-      }
-      const curveTube = (r, t0, t1, rad, mat, n = 120) => {
-        const pts = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; pts.push(atArc(r, t, bottomY(t))); }
-        return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, rad, 10, false), mat);
-      };
-      g.add(curveTube(R + 0.03, -HALF, HALF, 0.07, M.led, 240));                 // 하단 발광 라인
-      const gasket = curveTube(R + 0.08, -HALF, HALF, 0.13, P.rib, 240); gasket.position.y = 0.17; g.add(gasket);
-      // 코받침: 넓고 두툼한 고무 브릿지
-      const NP = 0.34;
-      g.add(curveTube(R + 0.1, -NP, NP, 0.36, P.rib, 80));
-      [-NP, NP].forEach(t => { const cap = mesh(new THREE.SphereGeometry(0.36, 16, 12), P.rib); cap.position.copy(atArc(R + 0.1, t, bottomY(t))); g.add(cap); });
-      const ridge = curveTube(R + 0.4, -NP * 0.8, NP * 0.8, 0.14, P.shellDark, 60); ridge.position.y = 0.14; g.add(ridge);
+      const R = 7.0, VA = 1.08;                 // 바이저 곡률 반경 · 좌우 반각
+      const at = (r, t, y) => new THREE.Vector3(r * Math.sin(t), y, r * Math.cos(t));
+      const accent = new THREE.MeshPhysicalMaterial({ color: 0xd7dbe0, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+      const rubber = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.92, bumpMap: softTex, bumpScale: 1.2 });
+      const smoke = new THREE.MeshPhysicalMaterial({ color: 0x3a4048, roughness: 0.25, clearcoat: 1, transparent: true, opacity: 0.72, depthWrite: false });
+      const visorM = new THREE.MeshPhysicalMaterial({ color: 0xd2e2f8, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
+      const slotM = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.9 });
 
-      // 곡면 하우징: 바이저를 따라 휘어진 다면체 띠 (본체 + 깎인 윗단 + 아래 차양)
-      const BA = 1.2, BS = 9, FA = 2 * BA / BS;
-      g.add(mesh(arcBand(R + 0.95, R - 0.15, -BA, BA, 1.75, BS, 1), P.shell, 0, 1.05, 0));
-      g.add(mesh(arcBand(R + 0.55, R - 0.15, -BA + 0.03, BA - 0.03, 0.55, BS, 1), P.shell, 0, 2.8, 0));
-      g.add(mesh(arcBand(R + 1.15, R + 0.5, -BA + 0.05, BA - 0.05, 0.28, BS, 1), P.shellDark, 0, 0.82, 0));
-      // 안쪽 이마 패드
-      const foam = new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 1, bumpMap: softTex, bumpScale: 3 });
-      g.add(mesh(arcBand(R - 0.15, R - 0.75, -BA + 0.06, BA - 0.06, 1.6, 24, 1), foam, 0, 1.15, 0));
-      // 카메라 3개: 가운데 세 면에 하나씩 (오른쪽은 보조광)
-      const FZ = (R + 0.95) * Math.cos(FA / 2);
+      /* --- 1. 파노라마 바이저: 하나로 이어진 곡면 렌즈 + 가운데 아래로 둥글게 파인 코 자리 --- */
+      const NOSE_T = 0.22, NOSE_TOP = -1.75;
+      const yB = (t) => {
+        const base = -3.95 + 0.6 * Math.pow(Math.abs(t) / VA, 3);
+        const u = Math.abs(t) / NOSE_T;
+        const b = u < 1 ? Math.pow((1 + Math.cos(Math.PI * u)) / 2, 0.55) : 0;
+        return base + (NOSE_TOP - base) * b;
+      };
+      {
+        const COLS = 220, ROWS = 12, TH = 0.09, pos = [], idx = [];
+        const ring = (r) => { const s = pos.length / 3;
+          for (let i = 0; i <= COLS; i++) { const t = -VA + 2 * VA * i / COLS, yb = yB(t);
+            for (let j = 0; j <= ROWS; j++) { const p = at(r, t, yb + (0 - yb) * j / ROWS); pos.push(p.x, p.y, p.z); } }
+          return s; };
+        const f0 = ring(R), b0 = ring(R - TH), W = ROWS + 1;
+        for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
+          const a = i * W + j, b = a + W;
+          idx.push(f0 + a, f0 + b, f0 + a + 1, f0 + b, f0 + b + 1, f0 + a + 1);
+          idx.push(b0 + a, b0 + a + 1, b0 + b, b0 + b, b0 + a + 1, b0 + b + 1);
+        }
+        // 아래 가장자리 두께면
+        for (let i = 0; i < COLS; i++) { const a = i * W, b = a + W; idx.push(f0 + a, b0 + a, f0 + b, f0 + b, b0 + a, b0 + b); }
+        const vg = new THREE.BufferGeometry(); vg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); vg.setIndex(idx); vg.computeVertexNormals();
+        const visor = new THREE.Mesh(vg, visorM); visor.renderOrder = 3; g.add(visor);
+      }
+      const bottomPts = (r, t0, t1, n, dy = 0) => { const p = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; p.push(at(r, t, yB(t) + dy)); } return p; };
+      // 바이저 둘레의 회색 반투명 프레임 + 아래 가장자리 발광 라인
+      g.add(new THREE.Mesh(sweepRect(bottomPts(R + 0.02, -VA, VA, 260, 0.1), 0.34, 0.2), smoke));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bottomPts(R + 0.06, -VA + 0.02, VA - 0.02, 260, -0.06)), 400, 0.03, 6, false), M.led));
+      // 하우징 아래 바이저 윗선의 푸른 도광 라인
+      { const tp = []; for (let i = 0; i <= 120; i++) { const t = -VA + 0.04 + (2 * VA - 0.08) * i / 120; tp.push(at(R - 0.06, t, -0.22)); }
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tp), 200, 0.025, 6, false), new THREE.MeshBasicMaterial({ color: 0x5aa6ff, transparent: true, opacity: 0.8, toneMapped: false }))); }
+      // 바이저 좌우 세로 프레임
+      [1, -1].forEach(s => {
+        const pts = []; for (let i = 0; i <= 8; i++) pts.push(at(R + 0.02, s * (VA - 0.01), yB(VA) + (0.05 - yB(VA)) * i / 8));
+        g.add(new THREE.Mesh(sweepRect(pts, 0.42, 0.24, () => new THREE.Vector3(Math.cos(s * VA), 0, -Math.sin(s * VA))), smoke));
+      });
+      // 코받침: 코 자리를 따라 감싸는 두툼한 고무 브릿지 (안쪽) + 바깥 테두리
+      g.add(new THREE.Mesh(sweepRect(bottomPts(R - 0.3, -NOSE_T - 0.06, NOSE_T + 0.06, 90, 0.18), 0.62, 0.55), rubber));
+      g.add(new THREE.Mesh(sweepRect(bottomPts(R + 0.05, -NOSE_T - 0.03, NOSE_T + 0.03, 90, 0.05), 0.2, 0.14), P.shellDark));
+
+      /* --- 2. 위쪽 각진 하우징 --- */
+      const HA = 1.12, HS = 7, HF = 2 * HA / HS;       // 7면 (가운데 면 ± HF/2)
+      g.add(mesh(arcBand(R + 0.72, R - 0.4, -HA, HA, 1.05, HS, 1), P.shell, 0, 0.05, 0));
+      g.add(mesh(arcBand(R + 0.38, R - 0.4, -HA + 0.05, HA - 0.05, 0.22, HS, 1), P.shell, 0, 1.18, 0));
+      // 하우징 아래 바이저와 만나는 짙은 몰딩
+      g.add(mesh(arcBand(R + 0.3, R - 0.15, -VA, VA, 0.05, 48, 1), P.shellDark, 0, -0.12, 0));
+      const FZ = (R + 0.72) * Math.cos(HF / 2) + 0.08;
+      // 카메라 2개 + 오른쪽 위 보조 센서(조명) — 정면 가운데 세 면에 하나씩
       [-1, 0, 1].forEach(k => {
-        const a = k * FA, c = new THREE.Group();
-        c.position.set(FZ * Math.sin(a), 2.0, FZ * Math.cos(a)); c.rotation.y = a;
-        const sock = mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.14, 32), M.matte, 0, 0, 0.05); sock.rotation.x = Math.PI / 2; c.add(sock);
-        const cm = camModule(0.56, 0.38, k === 1); cm.position.z = 0.2; c.add(cm);
+        const a = k * HF, c = new THREE.Group();
+        c.position.copy(at(FZ - 0.05, a, 0.62)); c.rotation.y = a;
+        const sock = mesh(new THREE.CylinderGeometry(0.6, 0.66, 0.12, 32), M.matte, 0, 0, 0.02); sock.rotation.x = Math.PI / 2; c.add(sock);
+        const cm = camModule(0.48, 0.34, k === 1); cm.position.z = 0.02; cm.scale.setScalar(0.95); c.add(cm);
+        c.add(mesh(new THREE.TorusGeometry(0.58, 0.035, 8, 40), M.black, 0, 0, 0.09));
+        cm.traverse(o => { if (o.material === M.silver) o.material = M.black; });
         g.add(c);
       });
-      // 카메라 아래 가운데 은색 탭
-      g.add(mesh(chamferBox(2.0, 0.42, 0.18, 0.12), P.metal, 0, 0.96, (R + 1.15) * Math.cos(FA / 2) + 0.05));
-      // 윗단 양쪽 모서리의 흰색 사선 장식
+      // 가운데 카메라 아래로 내려온 짙은 탭
+      const tab = mesh(chamferBox(2.4, 0.6, 0.55, 0.14), P.shellDark); tab.position.copy(at(R + 0.42, 0, -0.18)); g.add(tab);
+      // 윗면 양쪽 모서리의 밝은 사선 장식판
       [1, -1].forEach(s => {
-        const t = s * 0.82, rz = (R + 0.55) * Math.cos(FA / 2) + 0.07;
-        const acc = mesh(chamferBox(2.3, 0.26, 0.1, 0.09), M.white, rz * Math.sin(t), 3.06, rz * Math.cos(t));
-        acc.rotation.set(0, t, -0.33 * s); g.add(acc);
-        [[1.0, 1.4], [1.0, 2.5]].forEach(([tt, y]) => { const r2 = (R + 0.95) * Math.cos(FA / 2) + 0.04; const sc = screw(r2 * Math.sin(s * tt), y, r2 * Math.cos(s * tt), 0.09); sc.rotation.set(Math.PI / 2, 0, 0); sc.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), s * tt); g.add(sc); });
+        const t = s * 0.86, p = mesh(chamferBox(1.7, 0.16, 0.42, 0.08), accent);
+        p.position.copy(at(R + 0.5, t, 1.1)); p.rotation.set(0, t, -0.28 * s); g.add(p);
       });
-      // 바이저 가장자리 얇은 프레임
+      // 나사 · 패널 이음선
+      [[0.5, 1.0], [0.5, 0.2], [0.95, 0.95], [0.95, 0.25]].forEach(([t, y]) => [1, -1].forEach(s => {
+        const sc = screw(0, 0, 0, 0.07); sc.position.copy(at(FZ - 0.04, s * t, y)); sc.rotation.set(Math.PI / 2, 0, 0); sc.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), s * t); g.add(sc);
+      }));
+      [1.5, 2.5].forEach(k => [1, -1].forEach(s => { const sl = mesh(new THREE.BoxGeometry(0.03, 0.9, 0.04), slotM); sl.position.copy(at(R + 0.8, s * k * HF, 0.58)); sl.rotation.y = s * k * HF; g.add(sl); }));
+      // 안쪽 이마 폼 패드 (가운데 모듈을 사이에 두고 좌우로 나뉨)
+      const foam = new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 1, bumpMap: softTex, bumpScale: 3 });
+      [[-1.06, -0.08], [0.08, 1.06]].forEach(([a0, a1]) => g.add(mesh(arcBand(R - 0.4, R - 1.25, a0, a1, 2.5, 20, 2), foam, 0, -1.35, 0)));
+      const cmod = mesh(chamferBox(0.8, 0.9, 0.5, 0.15), P.shellDark); cmod.position.copy(at(R - 0.75, 0, 0.35)); g.add(cmod);
+
+      /* --- 3. 좌우 측면 하우징: 모서리 블록 + 긴 사이드 바 + LED + 아래 핀 --- */
       [1, -1].forEach(s => {
-        const a0 = s > 0 ? HALF - 0.02 : -HALF - 0.01, a1 = s > 0 ? HALF + 0.01 : -HALF + 0.02;
-        const yb = bottomY(HALF) - 0.1;
-        g.add(mesh(arcBand(R + 0.18, R - 0.04, a0, a1, TOP - yb, 2, 1), P.shellDark, 0, yb, 0));
+        // 모서리 블록 (정면에서 보이는 두툼한 코너, 세로 LED)
+        const corner = new THREE.Group(); corner.position.set(s * 6.85, -0.7, 2.6); corner.rotation.y = s * 0.28;
+        corner.add(mesh(chamferBox(1.75, 3.6, 1.9, 0.55), P.shell));
+        corner.add(mesh(chamferBox(1.2, 0.5, 1.95, 0.15), P.shellDark, 0, -1.45, 0));
+        corner.add(mesh(new THREE.BoxGeometry(0.12, 1.1, 0.1), M.led, s * 0.55, 0.2, 0.96));
+        const ch = ledHalo(1.6, 0.5); ch.rotation.z = Math.PI / 2; ch.position.set(s * 0.55, 0.2, 1.03); corner.add(ch);
+        corner.add(mesh(chamferBox(0.3, 0.6, 0.12, 0.08), accent, s * 0.55, 1.0, 0.96));
+        g.add(corner);
+        // 사이드 바 (옆에서 본 실루엣: 앞이 높고 뒤로 갈수록 낮아짐)
+        const x0 = s > 0 ? 6.95 : -7.95;
+        g.add(profileBlock([[2.2, 0.85], [-1.2, 0.75], [-5.9, -0.05], [-6.1, -1.5], [-3.6, -1.95], [1.9, -2.0]], 0.35, 1.0, x0, P.shell));
+        // 위쪽 윤곽선 띠 (한 단 낮은 몰딩)
+        g.add(profileBlock([[1.9, 0.98], [-1.0, 0.86], [-4.0, 0.42], [-4.0, 0.22], [-1.0, 0.62], [1.9, 0.72]], 0.08, 0.8, s > 0 ? 6.95 : -7.75, P.shellDark, 0.04));
+        // 아래 핀
+        g.add(profileBlock([[1.0, -1.8], [-3.5, -1.8], [-3.9, -2.15], [-0.6, -2.85], [0.7, -2.6]], 0.2, 0.7, s > 0 ? 6.95 : -7.65, P.shellDark));
+        // 가로 LED + 흰 캡 + 빛 번짐
+        const xo = s * 8.0;
+        g.add(mesh(new THREE.BoxGeometry(0.06, 0.13, 5.6), M.led, xo, -1.0, -1.85));
+        const hl = ledHalo(6.4, 0.75); hl.position.set(s * 8.04, -1.0, -1.85); hl.rotation.y = s * Math.PI / 2; g.add(hl);
+        const cap = mesh(chamferBox(0.8, 0.45, 0.14, 0.14), accent); cap.position.set(s * 8.0, -1.0, 1.25); cap.rotation.y = s * Math.PI / 2; g.add(cap);
+        // 옆 버튼 · 위쪽 밝은 장식판 · 나사
+        const btn = mesh(chamferBox(0.55, 0.6, 0.18, 0.1), P.grip); btn.position.set(s * 7.98, -0.75, 2.15); btn.rotation.y = s * Math.PI / 2; g.add(btn);
+        const tp = mesh(chamferBox(1.3, 0.1, 0.7, 0.12), accent); tp.position.set(s * 7.45, 0.92, 0.9); tp.rotation.set(0, Math.PI / 2, 0.03); g.add(tp);
+        [[-0.3, 0.3], [-3.0, -0.05], [0.8, -1.65], [-4.6, -1.35]].forEach(([z, y]) => { const sc = screw(s * 8.0, y, z, 0.07); sc.rotation.set(0, 0, Math.PI / 2); g.add(sc); });
       });
-      // 측면 모듈: 각진 블록 + 긴 LED + 흰 탭 + 정면 세로 LED + 바이저를 잡는 볼 블록
+
+      /* --- 4. 뒤쪽 헤드 스트랩 (좌우 바에서 시작해 뒤통수를 감싸는 하나의 띠) + 가운데 버클 --- */
+      const SZ = -5.2, SA = 7.55, SB = 5.4, SY = -0.95, SH = 1.85;
+      const strapPts = [];
+      for (let i = 0; i <= 6; i++) strapPts.push(new THREE.Vector3(SA, SY, -3.2 + (SZ + 3.2) * i / 6));
+      for (let i = 1; i < 120; i++) { const th = Math.PI * i / 120; strapPts.push(new THREE.Vector3(SA * Math.cos(th), SY - 0.75 * Math.sin(th) ** 2, SZ - SB * Math.sin(th))); }
+      for (let i = 0; i <= 6; i++) strapPts.push(new THREE.Vector3(-SA, SY, SZ + (-3.2 - SZ) * i / 6));
+      const strapGeo = ribbon(strapPts, SH, 0.1);
+      const wt = weaveTex.clone(); wt.repeat.set(Math.round(strapGeo.userData.length / 0.75), 1); wt.needsUpdate = true;
+      g.add(new THREE.Mesh(strapGeo, new THREE.MeshStandardMaterial({ color: 0x8c8c90, map: wt, bumpMap: wt, bumpScale: 6, roughness: 0.95 })));
+      // 뒤 버클: 가운데가 뚫린 사각 프레임 (스트랩 아래로 살짝 내려옴) + 접혀 통과하는 스트랩
+      const zb = SZ - SB;
+      const bShape = roundedPoly([[-1.05, -1.25], [1.05, -1.25], [1.05, 1.0], [-1.05, 1.0]], 0.28);
+      bShape.holes.push(roundedPoly([[-0.68, -0.62], [0.68, -0.62], [0.68, 0.68], [-0.68, 0.68]], 0.1));
+      bShape.holes.push(roundedPoly([[-0.68, -1.02], [0.68, -1.02], [0.68, -0.86], [-0.68, -0.86]], 0.06));
+      const bGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.22, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 });
+      const buckle = mesh(bGeo, P.shell, 0, SY - 0.85, zb - 0.08); buckle.rotation.y = Math.PI; g.add(buckle);
+      const fold = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.25, 0.08), new THREE.MeshStandardMaterial({ color: 0xffffff, map: weaveTex, roughness: 0.95 }));
+      fold.position.set(0, SY - 0.78, zb - 0.22); g.add(fold);
+      // 옆쪽 길이 조절 슬라이더
       [1, -1].forEach(s => {
-        const t = 1.36 * s, rr = R + 0.4, f = -s;   // f: 모듈 안에서 '앞쪽' 방향(x)
-        const mod = new THREE.Group(); mod.position.set(rr * Math.sin(t), 1.95, rr * Math.cos(t)); mod.rotation.y = t;
-        mod.add(mesh(chamferBox(4.8, 2.8, 1.3, 0.8), P.shell));
-        mod.add(mesh(chamferBox(4.4, 0.5, 1.45, 0.2), P.shellDark, 0, -1.0, 0));
-        const cheek = mesh(chamferBox(1.45, 4.3, 0.9, 0.62), P.shellDark, f * 1.95, -2.55, -0.2); cheek.rotation.z = 0.12 * s; mod.add(cheek);
-        mod.add(mesh(new THREE.BoxGeometry(3.0, 0.14, 0.06), M.led, -f * 0.25, -0.35, 0.68));
-        mod.add(mesh(chamferBox(0.55, 0.5, 0.2, 0.14), M.white, f * 1.75, -0.35, 0.68));
-        mod.add(mesh(new THREE.BoxGeometry(0.1, 1.3, 0.16), M.led, f * 2.42, 0.15, 0.32));
-        // LED 빛 번짐
-        const h1 = ledHalo(3.9, 0.8); h1.position.set(-f * 0.25, -0.35, 0.73); mod.add(h1);
-        const h2 = ledHalo(1.9, 0.6); h2.rotation.z = Math.PI / 2; h2.position.set(f * 2.42, 0.15, 0.42); mod.add(h2);
-        mod.add(mesh(chamferBox(1.6, 0.9, 0.12, 0.25), P.grip, -f * 0.9, 0.55, 0.7));
-        const label = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.32), P.label); label.position.set(f * 0.8, 0.5, 0.66); mod.add(label);
-        [-2.05, 2.05].forEach(x => mod.add(screw(x, 0.9, 0.66, 0.09)));
-        g.add(mod);
+        const th = 1.12, p = new THREE.Vector3(s * SA * Math.cos(th), SY - 0.75 * Math.sin(th) ** 2, SZ - SB * Math.sin(th));
+        const tang = new THREE.Vector3(-s * SA * Math.sin(th), 0, -SB * Math.cos(th)).normalize();
+        const adj = new THREE.Group(); adj.position.copy(p); adj.rotation.y = Math.atan2(tang.x, tang.z) + Math.PI / 2;
+        adj.add(mesh(chamferBox(1.0, 2.1, 0.36, 0.2), P.shell, 0, 0, 0.08 * s));
+        g.add(adj);
       });
-      // 헤드 스트랩 (직조 질감 + 가장자리 마감선)
-      const strapGeo = (h) => new THREE.CylinderGeometry(R + 0.5, R + 0.5, h, 96, 1, true, 1.62, Math.PI * 2 - 3.24);
-      const strap = new THREE.Mesh(strapGeo(1.8), P.fabric); strap.position.y = 2.0; strap.scale.z = 1.12; g.add(strap);
-      [0.91, -0.91].forEach(dy => { const e = new THREE.Mesh(strapGeo(0.1), P.binding); e.position.y = 2.0 + dy; e.scale.set(1.004, 1, 1.124); g.add(e); });
-      // 스트랩 길이 조절 슬라이더 (양쪽)
-      [1, -1].forEach(s => {
-        const t = 2.15 * s, rs = R + 0.68;
-        const sl = new THREE.Group(); sl.position.set(rs * Math.sin(t), 2.0, rs * Math.cos(t) * 1.12); sl.rotation.y = Math.atan2(Math.sin(t), Math.cos(t) / 1.12);
-        sl.add(mesh(chamferBox(1.3, 2.4, 0.3, 0.3), P.shell));
-        sl.add(mesh(chamferBox(0.8, 1.5, 0.08, 0.15), P.grip, 0, 0, 0.17));
-        g.add(sl);
-      });
-      // 뒤쪽 사각 버클 (가운데가 뚫린 프레임)
-      const zb = -(R + 0.5) * 1.12;
-      const bShape = roundedPoly([[-1.4, -1.35], [1.4, -1.35], [1.4, 1.35], [-1.4, 1.35]], 0.35);
-      bShape.holes.push(roundedPoly([[-0.85, -0.55], [0.85, -0.55], [0.85, 0.55], [-0.85, 0.55]], 0.12));
-      const bGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.36, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1 }); bGeo.translate(0, 0, -0.18);
-      g.add(mesh(bGeo, P.shell, 0, 2.0, zb - 0.3));
-      g.add(mesh(new THREE.BoxGeometry(1.7, 0.3, 0.2), P.shellDark, 0, 2.0, zb - 0.3));
-      // 뒤쪽 위 보조 고리
-      const loop = new THREE.Group(); const a = Math.PI - 0.55, rr = R + 0.6;
-      loop.position.set(rr * Math.sin(a), 3.6, rr * Math.cos(a) * 1.12); loop.rotation.y = a;
-      const loopShape = roundedPoly([[-1, -1.2], [1, -1.2], [1.05, 0.9], [0.7, 1.25], [-0.7, 1.25], [-1.05, 0.9]], 0.08);
-      loopShape.holes.push(roundedPoly([[-0.6, -0.4], [0.6, -0.4], [0.6, 0.8], [-0.6, 0.8]], 0.06));
-      const lg = new THREE.ExtrudeGeometry(loopShape, { depth: 0.4, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }); lg.translate(0, 0, -0.2);
-      loop.add(new THREE.Mesh(lg, P.shell)); g.add(loop);
-      // 안전모 클립: 하우징 위 가운데 받침 + 세운 판 + 홈
-      const clip = new THREE.Group(); clip.position.set(0, 3.35, R + 0.05);
-      clip.add(mesh(chamferBox(2.6, 0.7, 1.7, 0.25), P.shellDark, 0, 0.35, 0));
-      const hinge = mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.3, 8), P.metal, 0, 0.8, -0.55); hinge.rotation.z = Math.PI / 2; clip.add(hinge);
-      clip.add(mesh(chamferBox(2.1, 1.8, 0.55, 0.3), P.shell, 0, 1.6, -0.2));
-      clip.add(mesh(chamferBox(1.3, 0.3, 0.1, 0.1), M.matte, 0, 1.75, 0.1));
-      clip.add(mesh(chamferBox(1.8, 0.45, 1.2, 0.15), P.shellDark, 0, 2.55, -0.45));
+
+      /* --- 5. 안전모 클립 (하우징 윗면 가운데) --- */
+      const clip = new THREE.Group(); clip.position.set(0, 1.35, R + 0.05);
+      clip.add(mesh(chamferBox(2.3, 0.5, 1.3, 0.2), P.shellDark, 0, 0.25, 0));
+      const hinge = mesh(new THREE.CylinderGeometry(0.17, 0.17, 2.0, 12), P.metal, 0, 0.6, -0.35); hinge.rotation.z = Math.PI / 2; clip.add(hinge);
+      clip.add(mesh(chamferBox(1.9, 1.0, 0.45, 0.25), P.shell, 0, 0.95, -0.15));
+      clip.add(mesh(chamferBox(1.2, 0.22, 0.08, 0.08), M.matte, 0, 1.0, 0.1));
+      clip.add(mesh(chamferBox(1.6, 0.32, 0.95, 0.12), P.shellDark, 0, 1.5, -0.35));
       g.add(clip);
 
-      /* --- 디테일 보강: 카메라 스트립 · 패널 이음선 · 통풍구 · 트림 · 버튼 · 모서리 하이라이트 --- */
-      const trim = new THREE.MeshStandardMaterial({ color: 0x6d747e, metalness: 0.85, roughness: 0.32, roughnessMap: brushTex });
-      const slot = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.9 });
-      const onFacet = (a, r, y, obj) => { obj.position.set(r * Math.sin(a), y, r * Math.cos(a)); obj.rotation.y = a; g.add(obj); return obj; };
-      // 카메라 3개가 박힌 한 단 올라온 짙은 플레이트 + 위아래 금속 트림
-      g.add(mesh(arcBand(R + 1.02, R + 0.9, -1.5 * FA, 1.5 * FA, 1.05, 3, 1), P.shellDark, 0, 1.45, 0));
-      g.add(mesh(arcBand(R + 1.0, R + 0.92, -BA, BA, 0.02, BS, 1), trim, 0, 2.72, 0));
-      g.add(mesh(arcBand(R + 1.0, R + 0.92, -BA, BA, 0.02, BS, 1), trim, 0, 1.08, 0));
-      // 바깥쪽 면 사이 패널 이음선
-      for (let k = 2; k <= 4; k++) [1, -1].forEach(s => onFacet(s * (k - 0.5) * FA, R + 0.97, 1.92, mesh(new THREE.BoxGeometry(0.035, 1.45, 0.05), slot)));
-      // 카메라 양옆 면의 가로 통풍 슬롯
-      [2, -2].forEach(k => [1.5, 1.78, 2.06, 2.34].forEach(y => onFacet(k * FA, FZ + 0.015, y, mesh(rbox(1.35, 0.08, 0.05, 0.03), slot))));
-      // 녹화 표시등 (가운데 카메라 위)
-      onFacet(0.36 * FA, FZ + 0.06, 2.62, mesh(new THREE.SphereGeometry(0.06, 12, 8), M.led));
-      // 각 카메라: 금속 베젤 링 추가
-      g.children.filter(c => c.isGroup && Math.abs(c.position.y - 2.0) < 0.01 && c.children.length === 2).forEach(c => {
-        c.add(mesh(new THREE.TorusGeometry(0.7, 0.045, 10, 40), trim, 0, 0, 0.13));
-      });
-      // 측면 모듈: 위쪽 버튼 + 뒤쪽 세로 통풍구
-      [1, -1].forEach(s => {
-        const t = 1.36 * s, rr = R + 0.4, f = -s;
-        const add = new THREE.Group(); add.position.set(rr * Math.sin(t), 1.95, rr * Math.cos(t)); add.rotation.y = t;
-        [-0.35, 0.35].forEach(x => { const b = mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.14, 20), P.rib, f * x + f * 0.4, 1.43, 0.1); add.add(b); });
-        for (let i = 0; i < 4; i++) add.add(mesh(rbox(0.07, 0.75, 0.05, 0.03), slot, -f * (1.55 + i * 0.17), 0.55, 0.66));
-        g.add(add);
-      });
-      // 모서리 하이라이트: 각진 부품 가장자리에 얇은 밝은 선 (실제 사출품의 모서리 반사처럼)
-      const edgeMat = new THREE.LineBasicMaterial({ color: 0x8a929c, transparent: true, opacity: 0.32 });
+      // 모서리 하이라이트 (각진 부품 가장자리의 얇은 밝은 선)
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0x8a929c, transparent: true, opacity: 0.3 });
       g.traverse(o => {
         if (o.isMesh && o.geometry.userData.chamfer && (o.material === P.shell || o.material === P.shellDark))
           o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), edgeMat));
       });
 
-      hotspot(g, new THREE.Vector3(0, 2.0, FZ + 0.9), new THREE.Vector3(0, 0, 1), '3중 센서', '센서 3개로 구조물을 입체 스캔해 설계도와 비교합니다.');
-      hotspot(g, new THREE.Vector3(0, 6.1, R - 0.2), new THREE.Vector3(0, 1, 0.5), '안전모 클립', '안전모에 바로 고정해 고소·구조 작업에서도 안정적으로 착용합니다.');
-      hotspot(g, new THREE.Vector3(-3.3, -1.6, R - 0.6), new THREE.Vector3(-0.35, 0, 1), '보호 바이저', '파편을 막는 투명 바이저 위로 홀로그램 설계도가 표시됩니다.');
-      const t = 1.36, rr2 = R + 1.15; hotspot(g, new THREE.Vector3(rr2 * Math.sin(t), 1.6, rr2 * Math.cos(t)), new THREE.Vector3(Math.sin(t), 0, Math.cos(t)), '상태 표시 LED', '측면 모듈의 LED로 작동·경고 상태를 표시합니다.');
+      hotspot(g, at(FZ + 0.6, 0, 0.62), new THREE.Vector3(0, 0, 1), '센서 모듈', '카메라 2개와 보조 조명 센서로 구조물을 입체 스캔해 설계도와 비교합니다.');
+      hotspot(g, new THREE.Vector3(0, 3.6, R - 0.2), new THREE.Vector3(0, 1, 0.5), '안전모 클립', '안전모에 바로 고정해 고소·구조 작업에서도 안정적으로 착용합니다.');
+      hotspot(g, at(R + 0.2, -0.45, -2.2), new THREE.Vector3(-0.4, 0, 1), '파노라마 바이저', '하나로 이어진 보호 바이저 위로 홀로그램 설계도가 표시됩니다.');
+      hotspot(g, new THREE.Vector3(8.3, -1.0, -1.5), new THREE.Vector3(1, 0, 0), '상태 표시 LED', '측면 LED로 작동·경고 상태를 표시합니다.');
       return g;
     }
 
@@ -1849,12 +1895,53 @@
     };
     document.getElementById('btnIn').addEventListener('click', () => dolly(0.85));
     document.getElementById('btnOut').addEventListener('click', () => dolly(1.18));
-    document.getElementById('btnReset').addEventListener('click', () => { controls.target.set(0, 0, 0); camera.position.copy(HOME); });
+    // 시점 이동: 방향은 구면 보간, 거리·중심은 선형 보간으로 부드럽게
+    let tween = null;
+    const ORIGIN = new THREE.Vector3();
+    function flyTo(dir, dist, target = ORIGIN) {
+      const off = camera.position.clone().sub(controls.target);
+      tween = { d0: off.clone().normalize(), d1: dir.clone().normalize(), r0: off.length(), r1: dist ?? off.length(), t0: controls.target.clone(), t1: target.clone(), start: performance.now() };
+      controls.autoRotate = false; btnSpin.setAttribute('aria-pressed', 'false');
+    }
+    function stepTween(now) {
+      if (!tween) return;
+      const k = Math.min(1, (now - tween.start) / 700), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      const q = new THREE.Quaternion().setFromUnitVectors(tween.d0, tween.d1);
+      const dir = tween.d0.clone().applyQuaternion(new THREE.Quaternion().slerp(q, e));
+      controls.target.lerpVectors(tween.t0, tween.t1, e);
+      camera.position.copy(controls.target).addScaledVector(dir, THREE.MathUtils.lerp(tween.r0, tween.r1, e));
+      if (k === 1) tween = null;
+    }
+    const PRESETS = {
+      front: [0, 0.08, 1], back: [0, 0.12, -1], left: [-1, 0.08, 0], right: [1, 0.08, 0],
+      top: [0, 1, 0.02], bottom: [0, -1, 0.02], q: [HOME.x, HOME.y, HOME.z],
+    };
+    stage.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+      stage.querySelectorAll('[data-preset]').forEach(x => x.classList.toggle('on', x === b));
+      flyTo(new THREE.Vector3(...PRESETS[b.dataset.preset]), undefined, ORIGIN);
+    }));
+    document.getElementById('btnReset').addEventListener('click', () => {
+      stage.querySelectorAll('[data-preset]').forEach(x => x.classList.remove('on'));
+      flyTo(HOME, HOME.length(), ORIGIN);
+    });
+    // 더블클릭: 제품 중심으로 되돌리기 (보는 방향은 유지)
+    renderer.domElement.addEventListener('dblclick', () => flyTo(camera.position.clone().sub(controls.target), undefined, ORIGIN));
+    // 전체 화면 (전체 화면에서는 마우스 휠 확대도 켬)
+    const btnFull = document.getElementById('btnFull');
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    if (!(stage.requestFullscreen || stage.webkitRequestFullscreen)) btnFull.style.display = 'none';
+    btnFull.addEventListener('click', () => {
+      if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage);
+    });
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+      const on = fsEl() === stage; btnFull.setAttribute('aria-pressed', on); controls.enableZoom = on;
+    }));
     // 사용자가 직접 돌리면 잠시 자동 회전을 멈춤
     let resumeT;
     controls.addEventListener('start', () => {
       document.getElementById('hint').classList.add('gone');
-      controls.autoRotate = false; clearTimeout(resumeT);
+      controls.autoRotate = false; clearTimeout(resumeT); tween = null;
     });
     controls.addEventListener('end', () => {
       resumeT = setTimeout(() => { controls.autoRotate = btnSpin.getAttribute('aria-pressed') === 'true'; }, 3000);
@@ -1881,6 +1968,7 @@
         anim.p.scale.setScalar(0.82 + 0.18 * e); anim.p.rotation.y = (1 - e) * -0.6;
         if (k === 1) anim = null;
       }
+      stepTween(now);
       controls.update();
       renderer.render(scene, camera);
       updateHotspots(W, H);
