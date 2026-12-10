@@ -177,38 +177,71 @@
     content: ""; position: absolute; inset: 16px; border: 2px dashed rgba(107,116,128,.4); border-radius: 12px;
   }
   .img-placeholder small { display: block; font-size: 13px; font-weight: 500; margin-top: 6px; opacity: .8; text-align: center; }
-  .usage-slider { position: relative; }
-  .us-stage {
-    display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; cursor: pointer;
-    position: relative; overflow: hidden; border-radius: var(--radius); background: #0f1720;
-    font: inherit; color: inherit; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  /* 사용 예시 캐러셀: 가운데 카드 + 양옆 카드가 살짝 겹쳐 보이는 구조 */
+  .usage-slider {
+    --w: .8;          /* 가운데 카드 너비 (캐러셀 너비 대비) */
+    --s: .86;         /* 옆 카드 크기 */
+    --peek: .12;      /* 옆 카드가 가운데 카드 밖으로 보이는 비율 (옆 카드 너비 대비) */
+    --shift: calc(.5 - var(--s) / 2 + var(--peek) * var(--s));
+    --ease: cubic-bezier(.22,.61,.36,1);
+    position: relative; outline: none;
   }
-  .us-stage img {
+  .us-track {
+    position: relative; padding: 14px 0 22px; cursor: grab;
+    touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  }
+  .us-track.is-dragging { cursor: grabbing; }
+  .us-sizer { width: calc(var(--w) * 100%); aspect-ratio: 4 / 3; margin: 0 auto; }
+  .us-card {
+    position: absolute; top: 14px; left: 50%; width: calc(var(--w) * 100%); aspect-ratio: 4 / 3;
+    border-radius: 30px; overflow: hidden; background: #0f1720; background-clip: padding-box;
+    border: 2.5px solid transparent;
+    transform: translateX(calc(-50% + var(--off, 0) * var(--shift) * 100% + var(--drag, 0px))) scale(var(--sc, 1));
+    opacity: var(--op, 1); z-index: var(--z, 1);
+    box-shadow: 0 10px 24px -14px rgba(15,23,32,.35);
+    transition: transform .55s var(--ease), opacity .55s var(--ease), box-shadow .55s var(--ease), border-color .4s ease;
+  }
+  .us-card.is-side { --sc: var(--s); --op: .55; --z: 2; cursor: pointer; }
+  .us-card.is-side:hover { --op: .75; }
+  .us-card.is-hidden { --sc: calc(var(--s) * .92); --op: 0; --z: 1; pointer-events: none; }
+  .us-card.is-active {
+    --z: 3; border-color: #318BFA;
+    box-shadow: 0 26px 50px -24px rgba(15,23,32,.45), 0 0 0 5px rgba(49,139,250,.08);
+  }
+  .us-track.is-dragging .us-card, .us-card.no-anim { transition: none; }
+  .us-card img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
     -webkit-user-drag: none; pointer-events: none;
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    transform: translateX(100%); transition: transform .65s cubic-bezier(.22,.61,.36,1);
   }
-  .us-stage img:nth-child(2) { object-position: 62% 50%; }
-  .us-stage img:nth-child(3) { object-position: 55% 50%; }
-  .us-stage img.is-active { transform: none; }
-  @media (prefers-reduced-motion: reduce) { .us-stage img { transition-duration: .01s; } }
-  .us-stage:focus-visible { outline: 3px solid var(--holo); outline-offset: 4px; }
+  .us-card:nth-child(3) img { object-position: 62% 50%; }
+  .us-card:nth-child(4) img { object-position: 55% 50%; }
   .us-badge, .us-hint {
     position: absolute; z-index: 2; padding: 6px 12px; border-radius: 999px;
-    background: rgba(10,14,20,.6); color: #fff; font-size: 13px; font-weight: 600;
+    background: rgba(10,14,20,.55); color: #fff; font-size: 13px; font-weight: 600;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; transition: opacity .35s ease; pointer-events: none;
   }
-  .us-badge { left: 16px; top: 16px; letter-spacing: .02em; }
+  .us-badge { left: 18px; top: 18px; letter-spacing: .02em; }
   .us-badge b { font-weight: 800; }
-  .us-hint { right: 16px; bottom: 16px; opacity: .85; transition: opacity .3s; }
-  .us-stage:hover .us-hint { opacity: 1; }
-  .us-dots { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+  .us-hint { right: 18px; bottom: 18px; font-size: 12px; }
+  .us-card.is-active .us-badge { opacity: 1; }
+  .us-card.is-active .us-hint { opacity: .85; }
+  .usage-slider:hover .us-card.is-active .us-hint { opacity: 1; }
+  .usage-slider:focus-visible .us-card.is-active { box-shadow: 0 0 0 4px rgba(49,139,250,.35); }
+  .us-dots { display: flex; justify-content: center; gap: 8px; margin-top: 4px; }
   .us-dots button {
-    width: 10px; height: 10px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
-    background: var(--line); transition: width .3s, background .3s;
+    width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+    background: #d5dae1; transition: width .45s var(--ease), background .45s var(--ease);
   }
-  .us-dots button.is-active { width: 28px; background: var(--holo); }
-  .us-dots button:nth-child(3).is-active { background: var(--warn); }
+  .us-dots button.is-active { width: 30px; background: #318BFA; }
+  @media (max-width: 1024px) { .usage-slider { --w: .78; --peek: .09; } }
+  @media (max-width: 560px) {
+    .usage-slider { --w: .86; --peek: .07; }
+    .us-card { border-radius: 22px; }
+    .us-badge { left: 12px; top: 12px; font-size: 12px; padding: 5px 10px; }
+    .us-hint { right: 12px; bottom: 12px; font-size: 11px; padding: 5px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .us-card, .us-dots button { transition-duration: .01s; } }
   .steps { list-style: none; }
   .steps li { cursor: pointer; }
   .steps li > * { transition: opacity .35s ease; }
@@ -664,14 +697,25 @@
       <h2 class="title">현장에서는 이렇게 사용합니다</h2>
     </div>
     <div class="usage-wrap">
-      <div class="usage-slider reveal" id="usageSlider" role="region" aria-roledescription="carousel" aria-label="사용 모습 이미지 (클릭하면 다음 장면)">
-        <button type="button" class="us-stage" aria-label="다음 이미지 보기">
-          <img class="is-active" src="images/usage-1-wiring.webp" width="1152" height="864" alt="작업자 두 명이 태블릿과 홀로그램으로 투사된 건물 설계도를 확인하는 모습" decoding="async">
-          <img src="images/usage-2-blueprint.webp" width="1280" height="720" alt="AI 프로젝터가 공사 현장 구조물 위에 배선·배관 경로를 파란 홀로그램으로 겹쳐 보여주는 모습" loading="lazy" decoding="async">
-          <img src="images/usage-3-alert.webp" width="1280" height="714" alt="시공된 구조물에서 허용 오차를 벗어난 부분이 빨간색 경고로 표시된 모습" loading="lazy" decoding="async">
-          <span class="us-badge" aria-hidden="true"><b>01</b> / 03</span>
-          <span class="us-hint" aria-hidden="true">클릭해서 넘기기 →</span>
-        </button>
+      <div class="usage-slider reveal" id="usageSlider" tabindex="0" role="region" aria-roledescription="carousel" aria-label="사용 모습 이미지 (왼쪽·오른쪽을 클릭하거나 밀어서 넘기기)">
+        <div class="us-track">
+          <div class="us-sizer" aria-hidden="true"></div>
+          <div class="us-card" role="group" aria-roledescription="slide" aria-label="1 / 3">
+            <img src="images/usage-1-wiring.webp" width="1152" height="864" alt="작업자 두 명이 태블릿과 홀로그램으로 투사된 건물 설계도를 확인하는 모습" decoding="async">
+            <span class="us-badge" aria-hidden="true"><b>01</b> / 03</span>
+            <span class="us-hint" aria-hidden="true">Click to explore →</span>
+          </div>
+          <div class="us-card" role="group" aria-roledescription="slide" aria-label="2 / 3">
+            <img src="images/usage-2-blueprint.webp" width="1280" height="720" alt="AI 프로젝터가 공사 현장 구조물 위에 배선·배관 경로를 파란 홀로그램으로 겹쳐 보여주는 모습" loading="lazy" decoding="async">
+            <span class="us-badge" aria-hidden="true"><b>02</b> / 03</span>
+            <span class="us-hint" aria-hidden="true">Click to explore →</span>
+          </div>
+          <div class="us-card" role="group" aria-roledescription="slide" aria-label="3 / 3">
+            <img src="images/usage-3-alert.webp" width="1280" height="714" alt="시공된 구조물에서 허용 오차를 벗어난 부분이 빨간색 경고로 표시된 모습" loading="lazy" decoding="async">
+            <span class="us-badge" aria-hidden="true"><b>03</b> / 03</span>
+            <span class="us-hint" aria-hidden="true">Click to explore →</span>
+          </div>
+        </div>
         <div class="us-dots" role="tablist" aria-label="이미지 선택">
           <button type="button" class="is-active" aria-label="01 청사진 투사"></button>
           <button type="button" aria-label="02 배선·배관 안내"></button>
@@ -1067,50 +1111,86 @@
   });
 </script>
 <script>
-/* 사용 예시 슬라이더: 클릭(또는 왼쪽으로 밀기)하면 01 → 02 → 03 → 01 순서로 왼쪽으로 밀려 넘어갑니다 */
+/* 사용 예시 캐러셀: 가운데 카드 + 양옆 카드가 보이는 무한 반복 슬라이더 (01 → 02 → 03 → 01)
+   오른쪽 클릭·왼쪽으로 밀기 = 다음, 왼쪽 클릭·오른쪽으로 밀기 = 이전, 옆 카드 클릭 = 그 카드로 이동 */
 (() => {
   const root = document.getElementById('usageSlider');
   if (!root) return;
-  const imgs = root.querySelectorAll('.us-stage img');
+  const track = root.querySelector('.us-track');
+  const cards = [...root.querySelectorAll('.us-card')];
   const dots = root.querySelectorAll('.us-dots button');
-  const badge = root.querySelector('.us-badge b');
   const steps = document.querySelector('#usage .steps');
   const items = steps ? steps.querySelectorAll('li') : [];
+  const n = cards.length;
   let cur = 0;
-  // dir 1: 새 사진이 오른쪽에서 들어오고 지금 사진은 왼쪽으로 나감, -1: 반대
+  // 가운데 기준 상대 위치: -1(왼쪽), 0(가운데), 1(오른쪽), 그 밖은 뒤에 숨김
+  const offOf = (k, c) => { let o = ((k - c) % n + n) % n; if (o > n / 2) o -= n; return o; };
+  const place = (card, o) => {
+    card.style.setProperty('--off', o);
+    card.classList.toggle('is-active', o === 0);
+    card.classList.toggle('is-side', Math.abs(o) === 1);
+    card.classList.toggle('is-hidden', Math.abs(o) > 1);
+    card.setAttribute('aria-hidden', o !== 0);
+  };
   const show = (i, dir) => {
-    const next = (i + imgs.length) % imgs.length;
-    if (next !== cur) {
-      dir = dir || (i > cur ? 1 : -1);
-      const inc = imgs[next], out = imgs[cur];
-      inc.style.transition = 'none'; inc.style.transform = `translateX(${dir * 100}%)`;
-      void inc.offsetWidth;   // 시작 위치를 먼저 적용한 뒤 애니메이션
-      inc.style.transition = ''; inc.style.transform = '';
-      out.style.transform = `translateX(${-dir * 100}%)`;
-      cur = next;
-    }
-    imgs.forEach((el, k) => { el.classList.toggle('is-active', k === cur); if (k === cur) el.style.transform = ''; });
+    const next = ((i % n) + n) % n;
+    if (!dir) dir = offOf(next, cur) >= 0 ? 1 : -1;
+    cards.forEach((card, k) => {
+      const from = offOf(k, cur), to = offOf(k, next);
+      // 반대편으로 넘어가는 카드는 바깥쪽에서 들어오도록 순간 이동 후 애니메이션
+      if (next !== cur && Math.abs(to - from) > 1) {
+        card.classList.add('no-anim');
+        place(card, to + dir);
+        card.classList.add('is-hidden'); card.classList.remove('is-side', 'is-active');
+        void card.offsetWidth;
+        card.classList.remove('no-anim');
+      }
+      place(card, to);
+    });
+    cur = next;
     dots.forEach((el, k) => { el.classList.toggle('is-active', k === cur); el.setAttribute('aria-selected', k === cur); });
     items.forEach((el, k) => el.classList.toggle('is-active', k === cur));
     if (steps) steps.classList.add('has-active');
-    badge.textContent = String(cur + 1).padStart(2, '0');
   };
-  const stage = root.querySelector('.us-stage');
-  // 손가락·마우스로 밀어서 넘기기 (왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전)
-  let sx = null, swiped = false;
-  stage.addEventListener('pointerdown', (e) => { sx = e.clientX; swiped = false; });
-  stage.addEventListener('pointerup', (e) => {
-    if (sx === null) return; const dx = e.clientX - sx; sx = null;
-    if (Math.abs(dx) > 40) { swiped = true; show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }
+
+  // 마우스 드래그·터치 스와이프
+  let sx = null, dx = 0, pid = null, moved = false;
+  track.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    sx = e.clientX; dx = 0; pid = e.pointerId; moved = false;
   });
-  stage.addEventListener('click', () => { if (swiped) { swiped = false; return; } show(cur + 1, 1); });
+  track.addEventListener('pointermove', (e) => {
+    if (sx === null || e.pointerId !== pid) return;
+    dx = e.clientX - sx;
+    if (!moved && Math.abs(dx) > 6) { moved = true; track.classList.add('is-dragging'); try { track.setPointerCapture(pid); } catch (_) {} }
+    if (moved) track.style.setProperty('--drag', `${dx * .6}px`);
+  });
+  const end = () => {
+    if (sx === null) return;
+    sx = null; track.classList.remove('is-dragging'); track.style.removeProperty('--drag');
+    if (moved && Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+  };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
+
+  // 클릭: 옆 카드 → 그 카드로, 그 외에는 왼쪽 절반 = 이전, 오른쪽 절반 = 다음
+  track.addEventListener('click', (e) => {
+    if (moved) { moved = false; return; }
+    const card = e.target.closest('.us-card');
+    if (card && card.classList.contains('is-side')) { const k = cards.indexOf(card); return show(k, offOf(k, cur)); }
+    const r = track.getBoundingClientRect();
+    if (e.clientX < r.left + r.width / 2) show(cur - 1, -1); else show(cur + 1, 1);
+  });
   root.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') { show(cur + 1, 1); e.preventDefault(); }
     if (e.key === 'ArrowLeft') { show(cur - 1, -1); e.preventDefault(); }
   });
   dots.forEach((el, k) => el.addEventListener('click', () => show(k)));
   items.forEach((el, k) => el.addEventListener('click', () => show(k)));
+  cards.forEach((card) => card.classList.add('no-anim'));
   show(0);
+  void track.offsetWidth;
+  cards.forEach((card) => card.classList.remove('no-anim'));
 })();
 </script>
 <script type="module">
