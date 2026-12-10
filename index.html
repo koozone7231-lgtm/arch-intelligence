@@ -1184,8 +1184,8 @@
   const items = steps ? steps.querySelectorAll('li') : [];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
-  const STEP = 42;            // 이웃 카드 사이 원통 각도(도)
-  const DUR = 1150;           // 한 칸 회전 시간(ms)
+  const STEP = 20;            // 이웃 카드 사이 원통 각도(도) = 옆 카드 기울기
+  const DUR = 1250;           // 한 칸 회전 시간(ms)
   // 천천히 출발해 부드럽게 정면에 멈추는 곡선 (cubic-bezier(.45,.05,.25,1))
   const bez = (x1, y1, x2, y2) => {
     const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
@@ -1200,13 +1200,14 @@
   const measure = () => { W = cards[0].offsetWidth; };
   measure(); addEventListener('resize', () => { measure(); render(); });
 
+  let shown = -1;                              // 지금 정면에 보이는 사진 번호 (인디케이터·단계 강조 기준)
   let pos = 0;                                 // 원통 회전 위치 (정수 = 카드 한 장이 정면)
   let target = 0, from = 0, t0 = 0, raf = 0;
   const wrap = (o) => ((o % M) + M + M / 2) % M - M / 2;   // -M/2 ~ M/2
 
   function render() {
-    const R = W * 0.62;                        // 원통 깊이 반지름
-    const X1 = W * 0.31;                       // 옆 카드(한 칸) 가로 위치: 가운데 카드 밖으로 약 12% 보이게
+    const R = W * 2.2;                         // 원통 깊이 반지름 (옆 카드가 뒤로 물러나는 정도)
+    const X1 = W * 0.22;                       // 옆 카드(한 칸) 가로 위치: 가운데 카드 밖으로 약 12% 보이게
     const sinStep = Math.sin(STEP * Math.PI / 180);
     let front = null, best = 9;
     cards.forEach((card, k) => {
@@ -1215,8 +1216,9 @@
       const ao = Math.abs(o);
       const x = Math.sin(a) / sinStep * X1;
       const z = (Math.cos(a) - 1) * R;
-      const sc = 1 - Math.min(ao, 2) * 0.05;
-      const op = ao <= 1 ? 1 - 0.42 * ao : Math.max(0, 0.58 * (2 - ao));
+      // 크기: 정면 1.0 → 옆 0.90 → 뒤 0.82 / 투명도: 정면 1 → 옆 0.42 → 뒤 0 (회전·이동과 같은 진행값으로 동시에 변함)
+      const sc = ao <= 1 ? 1 - 0.10 * ao : 0.90 - 0.08 * Math.min(ao - 1, 1);
+      const op = ao <= 1 ? 1 - 0.58 * ao : Math.max(0, 0.42 * (2 - ao));
       card.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${(o * STEP).toFixed(3)}deg) scale(${sc.toFixed(4)})`;
       card.style.opacity = op.toFixed(3);
       card.style.zIndex = String(Math.round(100 - ao * 30));
@@ -1226,11 +1228,12 @@
       card.classList.toggle('is-hidden', ao >= 1.5);
     });
     cards.forEach(c => c.classList.toggle('is-active', c === front && best < 0.5));
+    if (front && best < 0.5) { const i = +front.dataset.i; if (i !== shown) { shown = i; syncUI(); } }
   }
 
   const idx = (p) => ((Math.round(p) % N) + N) % N;
   function syncUI() {
-    const cur = idx(target);
+    const cur = shown;
     dots.forEach((el, k) => { el.classList.toggle('is-active', k === cur); el.setAttribute('aria-selected', k === cur); });
     items.forEach((el, k) => el.classList.toggle('is-active', k === cur));
     if (steps) steps.classList.add('has-active');
@@ -1246,7 +1249,6 @@
   // 회전 시작 (애니메이션 도중에 다시 눌러도 지금 위치에서 자연스럽게 이어짐)
   function go(newTarget) {
     target = newTarget; from = pos; t0 = performance.now();
-    syncUI();
     if (!raf) raf = requestAnimationFrame(frame);
   }
   const step = (d) => { const base = raf ? target : Math.round(pos); go(Math.max(Math.round(pos) - 2, Math.min(Math.round(pos) + 2, base + d))); };
@@ -1294,7 +1296,7 @@
   root.querySelector('.us-nav.prev').addEventListener('click', () => step(-1));
   root.querySelector('.us-nav.next').addEventListener('click', () => step(1));
   items.forEach((el, k) => el.addEventListener('click', () => toIndex(k)));
-  render(); syncUI();
+  render();
 })();
 </script>
 <script type="module">
