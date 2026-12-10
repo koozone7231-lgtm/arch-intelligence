@@ -177,7 +177,41 @@
     content: ""; position: absolute; inset: 16px; border: 2px dashed rgba(107,116,128,.4); border-radius: 12px;
   }
   .img-placeholder small { display: block; font-size: 13px; font-weight: 500; margin-top: 6px; opacity: .8; text-align: center; }
+  .usage-slider { position: relative; }
+  .us-stage {
+    display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; cursor: pointer;
+    position: relative; overflow: hidden; border-radius: var(--radius); background: #0f1720;
+    font: inherit; color: inherit;
+  }
+  .us-stage img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    opacity: 0; transform: scale(1.03); transition: opacity .6s ease, transform 1.2s ease;
+  }
+  .us-stage img:nth-child(1) { object-position: 62% 50%; }
+  .us-stage img:nth-child(3) { object-position: 55% 50%; }
+  .us-stage img.is-active { opacity: 1; transform: none; }
+  .us-stage:focus-visible { outline: 3px solid var(--holo); outline-offset: 4px; }
+  .us-badge, .us-hint {
+    position: absolute; z-index: 2; padding: 6px 12px; border-radius: 999px;
+    background: rgba(10,14,20,.6); color: #fff; font-size: 13px; font-weight: 600;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .us-badge { left: 16px; top: 16px; letter-spacing: .02em; }
+  .us-badge b { font-weight: 800; }
+  .us-hint { right: 16px; bottom: 16px; opacity: .85; transition: opacity .3s; }
+  .us-stage:hover .us-hint { opacity: 1; }
+  .us-dots { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+  .us-dots button {
+    width: 10px; height: 10px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--line); transition: width .3s, background .3s;
+  }
+  .us-dots button.is-active { width: 28px; background: var(--holo); }
+  .us-dots button:nth-child(3).is-active { background: var(--warn); }
   .steps { list-style: none; }
+  .steps li { cursor: pointer; }
+  .steps li > * { transition: opacity .35s ease; }
+  .steps.has-active li:not(.is-active) > * { opacity: .4; }
+  .steps.has-active li:not(.is-active):hover > * { opacity: .75; }
   .steps li { display: flex; gap: 24px; padding: 30px 0; border-bottom: 1px solid var(--line); }
   .steps li:first-child { padding-top: 0; }
   .steps li:last-child { border-bottom: 0; }
@@ -601,9 +635,19 @@
       <h2 class="title">현장에서는 이렇게 사용합니다</h2>
     </div>
     <div class="usage-wrap">
-      <!-- 이미지 교체: 아래 div를 <img src="your-image.jpg" alt="사용 모습" style="width:100%;border-radius:18px;aspect-ratio:4/3;object-fit:cover"> 로 바꾸세요 -->
-      <div class="img-placeholder reveal" role="img" aria-label="이미지 영역">
-        <div>이미지 영역<small>사용 모습 이미지 (권장 비율 4:3)</small></div>
+      <div class="usage-slider reveal" id="usageSlider" role="region" aria-roledescription="carousel" aria-label="사용 모습 이미지 (클릭하면 다음 장면)">
+        <button type="button" class="us-stage" aria-label="다음 이미지 보기">
+          <img class="is-active" src="images/usage-1-blueprint.webp" width="1280" height="720" alt="AI 프로젝터가 공사 현장 위에 건물 설계도를 파란 홀로그램으로 투사하는 모습" decoding="async">
+          <img src="images/usage-2-wiring.webp" width="1152" height="864" alt="작업자 두 명이 태블릿과 홀로그램 건물 모델로 배선·배관 경로를 확인하는 모습" loading="lazy" decoding="async">
+          <img src="images/usage-3-alert.webp" width="1280" height="714" alt="시공된 구조물에서 허용 오차를 벗어난 부분이 빨간색 경고로 표시된 모습" loading="lazy" decoding="async">
+          <span class="us-badge" aria-hidden="true"><b>01</b> / 03</span>
+          <span class="us-hint" aria-hidden="true">클릭해서 넘기기 →</span>
+        </button>
+        <div class="us-dots" role="tablist" aria-label="이미지 선택">
+          <button type="button" class="is-active" aria-label="01 청사진 투사"></button>
+          <button type="button" aria-label="02 배선·배관 안내"></button>
+          <button type="button" aria-label="03 오차 경고"></button>
+        </div>
       </div>
       <ol class="steps">
         <li class="reveal delay-1">
@@ -966,6 +1010,35 @@
     form.reset();
     form.classList.remove('done');
   });
+</script>
+<script>
+/* 사용 예시 슬라이더: 클릭하면 01 → 02 → 03 → 01 순서로 넘어갑니다 */
+(() => {
+  const root = document.getElementById('usageSlider');
+  if (!root) return;
+  const imgs = root.querySelectorAll('.us-stage img');
+  const dots = root.querySelectorAll('.us-dots button');
+  const badge = root.querySelector('.us-badge b');
+  const steps = document.querySelector('#usage .steps');
+  const items = steps ? steps.querySelectorAll('li') : [];
+  let cur = 0;
+  const show = (i) => {
+    cur = (i + imgs.length) % imgs.length;
+    imgs.forEach((el, k) => el.classList.toggle('is-active', k === cur));
+    dots.forEach((el, k) => { el.classList.toggle('is-active', k === cur); el.setAttribute('aria-selected', k === cur); });
+    items.forEach((el, k) => el.classList.toggle('is-active', k === cur));
+    if (steps) steps.classList.add('has-active');
+    badge.textContent = String(cur + 1).padStart(2, '0');
+  };
+  root.querySelector('.us-stage').addEventListener('click', () => show(cur + 1));
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { show(cur + 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { show(cur - 1); e.preventDefault(); }
+  });
+  dots.forEach((el, k) => el.addEventListener('click', () => show(k)));
+  items.forEach((el, k) => el.addEventListener('click', () => show(k)));
+  show(0);
+})();
 </script>
 <script type="module">
   /* ===== 3D 뷰어: 모델 정보 & UI ===== */
