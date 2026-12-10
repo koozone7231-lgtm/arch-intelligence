@@ -1148,64 +1148,130 @@
       group.add(o); (group.userData.hs ||= []).push(o);
     }
 
-    /* ---------- Lite: 흰색 안경형 ---------- */
+    /* ---------- Lite: 흰색 안경형 (슬림 메탈 프레임) ---------- */
+    // 다각형의 각 변을 서로 다른 거리만큼 바깥으로 밀어낸 새 꼭짓점 (시계 방향 입력)
+    function offsetPoly(pts, d) {
+      const n = pts.length, L = [];
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+        const nx = -dy / len, ny = dx / len;
+        L.push({ p: [a[0] + nx * d[i], a[1] + ny * d[i]], e: [dx, dy] });
+      }
+      return L.map((l1, i) => {
+        const l0 = L[(i - 1 + n) % n];
+        const den = l0.e[0] * l1.e[1] - l0.e[1] * l1.e[0];
+        const t = ((l1.p[0] - l0.p[0]) * l1.e[1] - (l1.p[1] - l0.p[1]) * l1.e[0]) / den;
+        return [l0.p[0] + l0.e[0] * t, l0.p[1] + l0.e[1] * t];
+      });
+    }
+    // LED 주변에 번지는 빛 (가장자리로 갈수록 사라지는 가로 띠)
+    const haloTex = (() => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+      const gy = x.createLinearGradient(0, 0, 0, 64);
+      gy.addColorStop(0, 'rgba(255,255,255,0)'); gy.addColorStop(0.5, 'rgba(255,255,255,1)'); gy.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gy; x.fillRect(0, 0, 256, 64);
+      x.globalCompositeOperation = 'destination-in';
+      const gx = x.createLinearGradient(0, 0, 256, 0);
+      gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.12, 'rgba(0,0,0,1)'); gx.addColorStop(0.88, 'rgba(0,0,0,1)'); gx.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = gx; x.fillRect(0, 0, 256, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    function ledHalo(w, h, color = 0x3f8fff, opacity = 0.55) {
+      return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+        map: haloTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+      }));
+    }
+
     function buildLite() {
       const g = new THREE.Group();
-      // 렌즈: 윗선은 곧고 넓게, 아래 바깥쪽이 좁아지는 웰링턴형 (side=+1 기준, +x가 바깥쪽)
-      const outer = [[-2.62, 1.62], [2.78, 1.62], [2.58, -0.55], [1.65, -1.72], [-1.35, -1.8], [-2.48, -1.05]];
-      const inner = [[-2.42, 1.1], [2.56, 1.1], [2.38, -0.5], [1.55, -1.52], [-1.27, -1.6], [-2.28, -0.95]];
-      // 굵은 윗테(브로우)
-      const brow = [[-2.7, 1.64], [0.2, 1.76], [2.98, 1.82], [2.92, 0.92], [2.5, 1.06], [-2.3, 1.02], [-2.68, 0.92]];
-      const glowM = new THREE.MeshBasicMaterial({ color: 0x5aa6ff, transparent: true, opacity: 0.7, toneMapped: false });
+      // Lite 전용 재질: 무광 파우더 코팅 메탈 느낌의 흰 프레임, 소프트터치 팁, 블루라이트 코팅 렌즈
+      const L = {
+        frame:  new THREE.MeshPhysicalMaterial({ color: 0xf3f4f6, roughness: 0.36, metalness: 0.08, clearcoat: 0.5, clearcoatRoughness: 0.28, bumpMap: satinTex, bumpScale: 0.25 }),
+        soft:   new THREE.MeshPhysicalMaterial({ color: 0xe1e4e9, roughness: 0.82, bumpMap: softTex, bumpScale: 0.9 }),
+        seam:   new THREE.MeshStandardMaterial({ color: 0xa9aeb6, roughness: 0.55, metalness: 0.2 }),
+        groove: new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.45, metalness: 0.2 }),
+        bezel:  new THREE.MeshPhysicalMaterial({ color: 0x0b0c0f, roughness: 0.18, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 }),
+        lens:   new THREE.MeshPhysicalMaterial({
+          color: 0xdde9ff, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false,
+          clearcoat: 1, clearcoatRoughness: 0.02,
+        }),
+        pad:    new THREE.MeshPhysicalMaterial({ color: 0xeef4fb, roughness: 0.22, transparent: true, opacity: 0.55, clearcoat: 1, clearcoatRoughness: 0.15 }),
+        led:    new THREE.MeshBasicMaterial({ color: 0x55aaff, toneMapped: false }),
+        glow:   new THREE.MeshBasicMaterial({ color: 0x5aa6ff, transparent: true, opacity: 0.55, toneMapped: false, depthWrite: false }),
+      };
+      // 렌즈: 윗선은 곧고 넓게, 아래 바깥쪽이 좁아지는 웰링턴형 (side=+1 기준, +x가 바깥쪽, 시계 방향)
+      const lens = [[-2.45, 1.25], [2.6, 1.3], [2.5, -0.6], [1.7, -1.55], [-1.3, -1.62], [-2.3, -0.95]];
+      // 테 두께: 윗변(브로우)만 살짝 두껍고 나머지는 얇은 메탈 림
+      const rimOuter = offsetPoly(lens, [0.2, 0.11, 0.1, 0.095, 0.1, 0.11]);
       [1, -1].forEach(side => {
         const m = (pts) => pts.map(([x, y]) => [x * side, y]);
-        const rimShape = roundedPoly(m(outer), 1.2); rimShape.holes.push(roundedPoly(m(inner), 1.05));
-        const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 3, curveSegments: 20 });
-        rimGeo.translate(0, 0, -0.15);
-        const browGeo = new THREE.ExtrudeGeometry(roundedPoly(m(brow), 0.45), { depth: 0.5, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 3, curveSegments: 16 });
-        browGeo.translate(0, 0, -0.36);
+        const hole = () => roundedPoly(m(lens), 0.85);
+        const rimShape = roundedPoly(m(rimOuter), 1.0); rimShape.holes.push(hole());
+        const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 3, curveSegments: 24 });
+        rimGeo.translate(0, 0, -0.07);
         const lensG = new THREE.Group(); lensG.position.set(3.0 * side, 0, 0); lensG.rotation.y = 0.1 * side;
-        lensG.add(new THREE.Mesh(rimGeo, M.white), new THREE.Mesh(browGeo, M.white));
-        lensG.add(new THREE.Mesh(new THREE.ShapeGeometry(roundedPoly(m(inner), 1.05), 20), M.lens));
-        // 렌즈 가장자리의 은은한 푸른 빛
-        const ep = roundedPoly(m(inner), 1.05).getPoints(48).map(p => new THREE.Vector3(p.x, p.y, 0.03));
-        lensG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ep, true), 160, 0.035, 6, true), glowM));
+        lensG.add(new THREE.Mesh(rimGeo, L.frame));
+        // 렌즈 (블루라이트 반사 코팅 — 각도에 따라 푸른빛이 맺힘)
+        const lensMesh = new THREE.Mesh(new THREE.ShapeGeometry(hole(), 24), L.lens); lensMesh.renderOrder = 2; lensG.add(lensMesh);
+        // 렌즈 가장자리의 은은한 푸른 빛 (도광 라인)
+        const ep = hole().getPoints(48).map(p => new THREE.Vector3(p.x, p.y, 0.02));
+        lensG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ep, true), 200, 0.02, 6, true), L.glow));
         g.add(lensG);
-        // 경첩부(엔드피스): 윗테 바깥 끝에서 뒤로 이어지는 블록
-        g.add(mesh(rbox(0.85, 1.1, 1.5, 0.28), M.white, 5.95 * side, 1.17, -0.55));
-        // 다리: 앞쪽은 전자부품이 든 두꺼운 하우징, 뒤쪽은 얇아지다 귀 뒤로 부드럽게 휨
-        const temple = new THREE.Group(); temple.position.set(6.12 * side, 1.17, -1.3); temple.rotation.y = -0.035 * side;
-        temple.add(mesh(new THREE.BoxGeometry(0.5, 0.92, 0.05), M.matte, 0, 0, 0.0));            // 경첩 이음선
-        temple.add(mesh(rbox(0.46, 0.98, 5.2, 0.22), M.white, 0, 0, -2.65));                    // 하우징
-        const prof = roundedPoly([[0, 0.38], [-5.6, 0.3], [-7.0, 0.05], [-8.9, -2.5], [-8.5, -2.85], [-6.6, -0.5], [-5.6, -0.32], [0, -0.4]], 0.6);
-        const aGeo = new THREE.ExtrudeGeometry(prof, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 12 });
-        aGeo.translate(0, 0, -0.15); aGeo.rotateY(-Math.PI / 2);
-        temple.add(mesh(aGeo, M.white, 0, 0, -5.0));
-        // 귀에 닿는 끝부분: 부드러운 소프트터치
-        const tipPts = [[-7.25, -0.35], [-8.9, -2.5], [-8.5, -2.85], [-6.95, -0.75]];
-        const tGeo = new THREE.ExtrudeGeometry(roundedPoly(tipPts, 0.35), { depth: 0.36, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 10 });
-        tGeo.translate(0, 0, -0.18); tGeo.rotateY(-Math.PI / 2);
-        temple.add(mesh(tGeo, M.gray, 0, 0, -5.0));
-        // 상태 표시 LED (다리 바깥면을 따라 길게)
-        temple.add(mesh(new THREE.BoxGeometry(0.05, 0.13, 3.6), M.led, 0.235 * side, -0.02, -2.7));
-        // 다리 안쪽 각인 + 미끄럼 방지 홈
-        const lbl = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.3), liteLabel);
-        lbl.position.set(-0.24 * side, 0, -2.8); lbl.rotation.y = -side * Math.PI / 2; temple.add(lbl);
-        temple.add(mesh(new THREE.BoxGeometry(0.04, 0.3, 2.0), liteRidge, -0.2 * side, 0, -8.6));
-        g.add(temple);
-        // 코받침: 투명 실리콘 패드 + 은색 지지대
-        const pad = mesh(new THREE.SphereGeometry(0.32, 20, 12), M.lens, 0.95 * side, -0.6, -0.6); pad.scale.set(0.55, 1.15, 0.4); pad.rotation.z = 0.25 * side; g.add(pad);
-        const arm = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8), M.silver, 0.78 * side, -0.25, -0.35); arm.rotation.set(0.6, 0, -0.4 * side); g.add(arm);
-      });
-      // 브릿지
-      g.add(mesh(rbox(1.0, 0.42, 0.42, 0.18), M.white, 0, 1.28, 0.02));
-      // 카메라 (오른쪽 엔드피스 정면) + 보조 센서 점 (왼쪽)
-      const cam = camModule(0.32, 0.22, false); cam.position.set(5.98, 1.15, 0.32); g.add(cam);
-      g.add(mesh(new THREE.SphereGeometry(0.1, 16, 8), M.glass, -5.98, 1.22, 0.2));
 
-      hotspot(g, new THREE.Vector3(5.98, 1.15, 0.75), new THREE.Vector3(0.2, 0, 1), '카메라', '현장을 촬영해 설계도와 위치를 맞추고 오차를 스캔합니다.');
+        // 엔드피스: 림 바깥 위 모서리에서 뒤로 꺾이는 작은 블록
+        g.add(mesh(rbox(0.6, 0.78, 1.2, 0.2), L.frame, 5.86 * side, 1.12, -0.62));
+        // 경첩: 은색 배럴 + 이음선
+        g.add(mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.56, 16), M.silver, 6.12 * side, 1.12, -1.2));
+        // 다리
+        const temple = new THREE.Group(); temple.position.set(5.92 * side, 1.12, -1.24); temple.rotation.y = -0.035 * side;
+        temple.add(mesh(new THREE.BoxGeometry(0.36, 0.6, 0.03), L.seam, 0, 0, -0.02));               // 경첩 이음선
+        temple.add(mesh(rbox(0.32, 0.62, 4.6, 0.14), L.frame, 0, 0, -2.36));                       // 슬림 전자부 하우징
+        // 상태 표시 LED: 홈 + 발광 라인 + 번짐
+        temple.add(mesh(new THREE.BoxGeometry(0.02, 0.1, 3.26), L.groove, 0.155 * side, -0.02, -2.4));
+        temple.add(mesh(new THREE.BoxGeometry(0.025, 0.07, 3.2), L.led, 0.165 * side, -0.02, -2.4));
+        const halo = ledHalo(4.2, 0.55); halo.position.set(0.19 * side, -0.02, -2.4); halo.rotation.y = side * Math.PI / 2; temple.add(halo);
+        temple.add(mesh(new THREE.BoxGeometry(0.34, 0.56, 0.03), L.seam, 0, 0, -4.68));             // 하우징-다리 이음선
+        // 뒤쪽 다리: 점점 가늘어지다 귀 뒤로 부드럽게 휨
+        const prof = roundedPoly([[0, 0.27], [-4.2, 0.21], [-5.4, 0.0], [-6.9, -2.0], [-6.55, -2.3], [-5.05, -0.36], [-4.2, -0.2], [0, -0.27]], 0.5);
+        const aGeo = new THREE.ExtrudeGeometry(prof, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 14 });
+        aGeo.translate(0, 0, -0.1); aGeo.rotateY(-Math.PI / 2);
+        temple.add(mesh(aGeo, L.frame, 0, 0, -4.72));
+        // 귀에 닿는 끝부분: 소프트터치 슬리브
+        const tGeo = new THREE.ExtrudeGeometry(roundedPoly([[-5.5, -0.18], [-6.9, -2.0], [-6.55, -2.3], [-5.2, -0.45]], 0.3), { depth: 0.26, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 10 });
+        tGeo.translate(0, 0, -0.13); tGeo.rotateY(-Math.PI / 2);
+        temple.add(mesh(tGeo, L.soft, 0, 0, -4.72));
+        // 다리 안쪽 각인 + 미끄럼 방지 홈
+        const lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.27), liteLabel);
+        lbl.position.set(-0.165 * side, 0, -2.6); lbl.rotation.y = -side * Math.PI / 2; temple.add(lbl);
+        temple.add(mesh(new THREE.BoxGeometry(0.03, 0.22, 1.6), liteRidge, -0.13 * side, -0.02, -8.2));
+        g.add(temple);
+
+        // 코받침: 은색 와이어 암 + 투명 실리콘 패드
+        const armPts = [[0.5, -0.05, 0.0], [0.42, -0.32, -0.22], [0.58, -0.62, -0.46]].map(([x, y, z]) => new THREE.Vector3(x * side, y, z));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(armPts), 24, 0.028, 8, false), M.silver));
+        g.add(mesh(new THREE.BoxGeometry(0.06, 0.16, 0.1), M.silver, 0.62 * side, -0.66, -0.5));
+        const pad = mesh(new THREE.SphereGeometry(0.3, 24, 16), L.pad, 0.7 * side, -0.82, -0.52);
+        pad.scale.set(0.42, 1.0, 0.26); pad.rotation.set(0, -0.5 * side, 0.28 * side); g.add(pad);
+        // 엔드피스 정면의 작은 나사 점
+        g.add(mesh(new THREE.CircleGeometry(0.045, 16), L.groove, 5.62 * side, 1.38, -0.015));
+      });
+      // 브릿지: 얇은 일자형
+      g.add(mesh(rbox(1.7, 0.2, 0.16, 0.08), L.frame, 0, 1.2, 0.06));
+      // 카메라 (오른쪽 엔드피스 정면): 유광 블랙 베젤 + 은색 링 + 렌즈
+      const cam = new THREE.Group(); cam.position.set(5.9, 1.12, -0.01);
+      const bz = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.08, 32), L.bezel); bz.rotation.x = Math.PI / 2; cam.add(bz);
+      cam.add(mesh(new THREE.TorusGeometry(0.2, 0.025, 10, 32), M.silver, 0, 0, 0.05));
+      const dome = mesh(new THREE.SphereGeometry(0.17, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.glass, 0, 0, 0.03);
+      dome.rotation.x = Math.PI / 2; dome.scale.y = 0.45; cam.add(dome);
+      cam.add(mesh(new THREE.CircleGeometry(0.075, 24), M.iris, 0, 0, 0.11));
+      cam.add(mesh(new THREE.CircleGeometry(0.025, 12), M.ledW, 0.05, 0.05, 0.112));
+      g.add(cam);
+      // 왼쪽 보조 센서 점
+      g.add(mesh(new THREE.SphereGeometry(0.07, 16, 8), M.glass, -5.9, 1.12, 0.0));
+
+      hotspot(g, new THREE.Vector3(5.9, 1.12, 0.3), new THREE.Vector3(0.2, 0, 1), '카메라', '현장을 촬영해 설계도와 위치를 맞추고 오차를 스캔합니다.');
       hotspot(g, new THREE.Vector3(-3.2, -0.3, 0.2), new THREE.Vector3(0, 0, 1), '홀로그램 렌즈', '설계도를 벽과 바닥 위에 실제 크기로 겹쳐 보여줍니다.');
-      hotspot(g, new THREE.Vector3(6.45, 1.17, -4.0), new THREE.Vector3(1, 0, 0), '상태 표시 LED', '작동·학습 상태를 주변 작업자에게 알려줍니다.');
+      hotspot(g, new THREE.Vector3(6.3, 1.1, -3.6), new THREE.Vector3(1, 0, 0), '상태 표시 LED', '작동·학습 상태를 주변 작업자에게 알려줍니다.');
       return g;
     }
 
@@ -1389,6 +1455,9 @@
         mod.add(mesh(new THREE.BoxGeometry(3.0, 0.14, 0.06), M.led, -f * 0.25, -0.35, 0.68));
         mod.add(mesh(chamferBox(0.55, 0.5, 0.2, 0.14), M.white, f * 1.75, -0.35, 0.68));
         mod.add(mesh(new THREE.BoxGeometry(0.1, 1.3, 0.16), M.led, f * 2.42, 0.15, 0.32));
+        // LED 빛 번짐
+        const h1 = ledHalo(3.9, 0.8); h1.position.set(-f * 0.25, -0.35, 0.73); mod.add(h1);
+        const h2 = ledHalo(1.9, 0.6); h2.rotation.z = Math.PI / 2; h2.position.set(f * 2.42, 0.15, 0.42); mod.add(h2);
         mod.add(mesh(chamferBox(1.6, 0.9, 0.12, 0.25), P.grip, -f * 0.9, 0.55, 0.7));
         const label = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.32), P.label); label.position.set(f * 0.8, 0.5, 0.66); mod.add(label);
         [-2.05, 2.05].forEach(x => mod.add(screw(x, 0.9, 0.66, 0.09)));
@@ -1681,7 +1750,7 @@
     }
 
     viewer = { show };
-    if (location.hash === '#debug3d') window.__v3d = { camera, controls, show };
+    if (location.hash === '#debug3d') window.__v3d = { camera, controls, show, renderer, scene };
     show(current);
     requestAnimationFrame(loop);
     stage.classList.add('ready');
