@@ -181,15 +181,17 @@
   .us-stage {
     display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; cursor: pointer;
     position: relative; overflow: hidden; border-radius: var(--radius); background: #0f1720;
-    font: inherit; color: inherit;
+    font: inherit; color: inherit; touch-action: pan-y; user-select: none; -webkit-user-select: none;
   }
   .us-stage img {
+    -webkit-user-drag: none; pointer-events: none;
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    opacity: 0; transform: scale(1.03); transition: opacity .6s ease, transform 1.2s ease;
+    transform: translateX(100%); transition: transform .65s cubic-bezier(.22,.61,.36,1);
   }
   .us-stage img:nth-child(2) { object-position: 62% 50%; }
   .us-stage img:nth-child(3) { object-position: 55% 50%; }
-  .us-stage img.is-active { opacity: 1; transform: none; }
+  .us-stage img.is-active { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .us-stage img { transition-duration: .01s; } }
   .us-stage:focus-visible { outline: 3px solid var(--holo); outline-offset: 4px; }
   .us-badge, .us-hint {
     position: absolute; z-index: 2; padding: 6px 12px; border-radius: 999px;
@@ -1029,7 +1031,7 @@
   });
 </script>
 <script>
-/* 사용 예시 슬라이더: 클릭하면 01 → 02 → 03 → 01 순서로 넘어갑니다 */
+/* 사용 예시 슬라이더: 클릭(또는 왼쪽으로 밀기)하면 01 → 02 → 03 → 01 순서로 왼쪽으로 밀려 넘어갑니다 */
 (() => {
   const root = document.getElementById('usageSlider');
   if (!root) return;
@@ -1039,18 +1041,36 @@
   const steps = document.querySelector('#usage .steps');
   const items = steps ? steps.querySelectorAll('li') : [];
   let cur = 0;
-  const show = (i) => {
-    cur = (i + imgs.length) % imgs.length;
-    imgs.forEach((el, k) => el.classList.toggle('is-active', k === cur));
+  // dir 1: 새 사진이 오른쪽에서 들어오고 지금 사진은 왼쪽으로 나감, -1: 반대
+  const show = (i, dir) => {
+    const next = (i + imgs.length) % imgs.length;
+    if (next !== cur) {
+      dir = dir || (i > cur ? 1 : -1);
+      const inc = imgs[next], out = imgs[cur];
+      inc.style.transition = 'none'; inc.style.transform = `translateX(${dir * 100}%)`;
+      void inc.offsetWidth;   // 시작 위치를 먼저 적용한 뒤 애니메이션
+      inc.style.transition = ''; inc.style.transform = '';
+      out.style.transform = `translateX(${-dir * 100}%)`;
+      cur = next;
+    }
+    imgs.forEach((el, k) => { el.classList.toggle('is-active', k === cur); if (k === cur) el.style.transform = ''; });
     dots.forEach((el, k) => { el.classList.toggle('is-active', k === cur); el.setAttribute('aria-selected', k === cur); });
     items.forEach((el, k) => el.classList.toggle('is-active', k === cur));
     if (steps) steps.classList.add('has-active');
     badge.textContent = String(cur + 1).padStart(2, '0');
   };
-  root.querySelector('.us-stage').addEventListener('click', () => show(cur + 1));
+  const stage = root.querySelector('.us-stage');
+  // 손가락·마우스로 밀어서 넘기기 (왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전)
+  let sx = null, swiped = false;
+  stage.addEventListener('pointerdown', (e) => { sx = e.clientX; swiped = false; });
+  stage.addEventListener('pointerup', (e) => {
+    if (sx === null) return; const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 40) { swiped = true; show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }
+  });
+  stage.addEventListener('click', () => { if (swiped) { swiped = false; return; } show(cur + 1, 1); });
   root.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { show(cur + 1); e.preventDefault(); }
-    if (e.key === 'ArrowLeft') { show(cur - 1); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { show(cur + 1, 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { show(cur - 1, -1); e.preventDefault(); }
   });
   dots.forEach((el, k) => el.addEventListener('click', () => show(k)));
   items.forEach((el, k) => el.addEventListener('click', () => show(k)));
