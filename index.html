@@ -419,6 +419,7 @@
 
   /* ---------- Simulator link ---------- */
   .menu .sim-link { display: flex; align-items: center; gap: 7px; }
+  .menu .sim-link .ext-icon { width: 13px; height: 13px; flex: none; margin-left: -2px; opacity: .7; }
   .menu .sim-link::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--holo); box-shadow: 0 0 8px var(--holo); animation: blink 1.6s ease-in-out infinite; }
 
 
@@ -516,7 +517,7 @@
       <li><a href="#features">기능</a></li>
       <li><a href="#usage">사용 모습</a></li>
       <li><a href="#pricing">가격</a></li>
-      <li><a href="#simulator" class="sim-link">시뮬레이터</a></li>
+      <li><a href="simulator.html" class="sim-link" target="_blank" rel="noopener" aria-label="시뮬레이터 (새 창에서 열림)">시뮬레이터<svg class="ext-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
       <li><a href="#contact" class="cta-link">도입 문의</a></li>
     </ul>
   </div>
