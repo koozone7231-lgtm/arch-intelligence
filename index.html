@@ -187,7 +187,7 @@
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
     opacity: 0; transform: scale(1.03); transition: opacity .6s ease, transform 1.2s ease;
   }
-  .us-stage img:nth-child(1) { object-position: 62% 50%; }
+  .us-stage img:nth-child(2) { object-position: 62% 50%; }
   .us-stage img:nth-child(3) { object-position: 55% 50%; }
   .us-stage img.is-active { opacity: 1; transform: none; }
   .us-stage:focus-visible { outline: 3px solid var(--holo); outline-offset: 4px; }
@@ -637,8 +637,8 @@
     <div class="usage-wrap">
       <div class="usage-slider reveal" id="usageSlider" role="region" aria-roledescription="carousel" aria-label="사용 모습 이미지 (클릭하면 다음 장면)">
         <button type="button" class="us-stage" aria-label="다음 이미지 보기">
-          <img class="is-active" src="images/usage-1-blueprint.webp" width="1280" height="720" alt="AI 프로젝터가 공사 현장 위에 건물 설계도를 파란 홀로그램으로 투사하는 모습" decoding="async">
-          <img src="images/usage-2-wiring.webp" width="1152" height="864" alt="작업자 두 명이 태블릿과 홀로그램 건물 모델로 배선·배관 경로를 확인하는 모습" loading="lazy" decoding="async">
+          <img class="is-active" src="images/usage-1-wiring.webp" width="1152" height="864" alt="작업자 두 명이 태블릿과 홀로그램으로 투사된 건물 설계도를 확인하는 모습" decoding="async">
+          <img src="images/usage-2-blueprint.webp" width="1280" height="720" alt="AI 프로젝터가 공사 현장 구조물 위에 배선·배관 경로를 파란 홀로그램으로 겹쳐 보여주는 모습" loading="lazy" decoding="async">
           <img src="images/usage-3-alert.webp" width="1280" height="714" alt="시공된 구조물에서 허용 오차를 벗어난 부분이 빨간색 경고로 표시된 모습" loading="lazy" decoding="async">
           <span class="us-badge" aria-hidden="true"><b>01</b> / 03</span>
           <span class="us-hint" aria-hidden="true">클릭해서 넘기기 →</span>
