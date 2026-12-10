@@ -185,6 +185,8 @@
     --peek: .12;      /* 옆 카드가 가운데 카드 밖으로 보이는 비율 (옆 카드 너비 대비) */
     --shift: calc(.5 - var(--s) / 2 + var(--peek) * var(--s));
     --ease: cubic-bezier(.22,1,.36,1);
+    --glide: cubic-bezier(.5,.05,.25,1);   /* 카드 이동: 천천히 출발해 부드럽게 멈춤 */
+    --dur: 1050ms;
     position: relative; outline: none;
   }
   .us-track {
@@ -203,12 +205,13 @@
     transform-style: preserve-3d; backface-visibility: hidden; will-change: transform;
     opacity: var(--op, 1); z-index: var(--z, 1);
     box-shadow: 0 10px 24px -14px rgba(15,23,32,.35);
-    transition: transform .68s var(--ease), opacity .68s var(--ease), box-shadow .5s var(--ease), border-color .4s ease;
+    /* z-index도 같은 곡선으로 넘겨서, 이동 중간쯤에 들어오는 카드가 자연스럽게 앞으로 나옴 */
+    transition: transform var(--dur) var(--glide), opacity var(--dur) var(--glide), box-shadow var(--dur) var(--glide), z-index var(--dur) var(--glide), border-color .6s ease;
   }
-  .us-card.is-side { --sc: var(--s); --tz: -60px; --op: .55; --z: 2; cursor: pointer; }
-  .us-card.is-hidden { --sc: calc(var(--s) * .92); --tz: -120px; --op: 0; --z: 1; pointer-events: none; }
+  .us-card.is-side { --sc: var(--s); --tz: -110px; --op: .55; --z: 20; cursor: pointer; }
+  .us-card.is-hidden { --sc: calc(var(--s) * .92); --tz: -220px; --op: 0; --z: 10; pointer-events: none; }
   .us-card.is-active {
-    --z: 3; border-color: #318BFA;
+    --z: 30; border-color: #318BFA;
     box-shadow: 0 26px 50px -24px rgba(15,23,32,.45), 0 0 0 5px rgba(49,139,250,.08);
   }
   .us-track.is-dragging .us-card, .us-card.no-anim { transition: none; }
@@ -223,8 +226,9 @@
     position: absolute; z-index: 2; padding: 6px 12px; border-radius: 999px;
     background: rgba(10,14,20,.55); color: #fff; font-size: 13px; font-weight: 600;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    opacity: 0; transition: opacity .35s ease; pointer-events: none;
+    opacity: 0; transition: opacity .5s ease; pointer-events: none;
   }
+  .us-card.is-active .us-badge, .us-card.is-active .us-hint { transition-delay: .55s; }
   .us-badge { left: 18px; top: 18px; letter-spacing: .02em; }
   .us-badge b { font-weight: 800; }
   .us-hint { right: 18px; bottom: 18px; font-size: 12px; }
@@ -1190,8 +1194,17 @@
     if (!dir) dir = offOf(next, cur) >= 0 ? 1 : -1;
     cards.forEach((card, k) => {
       const from = offOf(k, cur), to = offOf(k, next);
-      // 반대편으로 넘어가는 카드는 바깥쪽에서 들어오도록 순간 이동 후 애니메이션
+      // 반대편으로 넘어가는 카드: 복제본은 원래 쪽 바깥으로 천천히 빠져나가고,
+      // 원본은 반대쪽 바깥에서 천천히 들어옴 (화면에서 갑자기 사라지는 카드가 없도록)
       if (next !== cur && Math.abs(to - from) > 1) {
+        const ghost = card.cloneNode(true);
+        ghost.classList.add('us-ghost'); ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.pointerEvents = 'none';
+        ghost.querySelector('img').style.objectPosition = getComputedStyle(card.querySelector('img')).objectPosition;
+        track.appendChild(ghost);
+        void ghost.offsetWidth;
+        place(ghost, from - dir); ghost.setAttribute('aria-hidden', 'true');
+        setTimeout(() => ghost.remove(), 1400);
         card.classList.add('no-anim');
         place(card, to + dir);
         card.classList.add('is-hidden'); card.classList.remove('is-side', 'is-active');
@@ -1216,7 +1229,7 @@
     if (sx === null || e.pointerId !== pid) return;
     dx = e.clientX - sx;
     if (!moved && Math.abs(dx) > 6) { moved = true; track.classList.add('is-dragging'); try { track.setPointerCapture(pid); } catch (_) {} }
-    if (moved) track.style.setProperty('--drag', `${dx * .6}px`);
+    if (moved) track.style.setProperty('--drag', `${dx * .75}px`);
   });
   const end = () => {
     if (sx === null) return;
