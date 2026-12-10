@@ -476,7 +476,8 @@
   .sim-poster:hover img { transform: scale(1.02); filter: brightness(1.05); }
   .sim-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; display: inline-flex; align-items: center; gap: 10px; padding: 16px 28px; border-radius: 999px; background: var(--holo); color: #fff; font-weight: 700; font-size: 17px; box-shadow: 0 10px 34px rgba(46,139,255,.55); white-space: nowrap; }
   .sim-play svg { width: 20px; height: 20px; }
-  .sim-points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+  .sim-points { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 28px; }
+  @media (max-width: 1024px) { .sim-points { grid-template-columns: repeat(2, 1fr); } }
   .sim-points li { list-style: none; padding: 18px 20px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); font-size: 15px; color: rgba(255,255,255,.78); }
   .sim-points b { display: block; color: #fff; font-size: 16px; margin-bottom: 4px; }
   .sim-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 28px; }
@@ -580,6 +581,33 @@
     .btn:hover, .menu .cta-link:hover, .tool:hover, .model-tabs button:hover, .radio-group .opt:hover, .set:hover,
     .us-card.is-active:hover img, .sim-poster:hover img { transform: none !important; }
   }
+
+  /* ===== 로봇 연동 ===== */
+  .robot-wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  .robot-visual { position: relative; border-radius: var(--radius); background: #fff; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(11,13,16,.08); overflow: hidden; aspect-ratio: 16 / 10; }
+  .robot-visual img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
+  .robot-visual .rl-chip { position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.94); border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(11,13,16,.08); font-size: 13px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+  .robot-visual .rl-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--holo); box-shadow: 0 0 8px var(--holo); animation: blink 1.6s ease-in-out infinite; }
+  .robot-visual .rl-chip.lite { left: 5%; top: 9%; }
+  .robot-visual .rl-chip.pro { right: 5%; top: 9%; }
+  .robot-visual .rl-link { position: absolute; left: 6%; right: 6%; bottom: 7%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 14px; background: rgba(11,22,40,.86); color: #e8f1ff; font-size: 13px; font-weight: 700; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .robot-visual .rl-link svg { width: 20px; height: 20px; flex: none; color: #7cc0ff; }
+  .robot-visual .rl-line { flex: 1; height: 2px; min-width: 24px; background: repeating-linear-gradient(90deg, #2E8BFF 0 8px, transparent 8px 14px); background-size: 28px 2px; animation: rlflow 1s linear infinite; }
+  @keyframes rlflow { to { background-position: 28px 0; } }
+  .robot-points { display: grid; gap: 14px; margin: 32px 0 28px; }
+  .robot-points li { list-style: none; display: grid; grid-template-columns: 48px 1fr; gap: 16px; padding: 20px 22px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
+  .robot-points .n { font-size: 26px; font-weight: 900; color: var(--holo); line-height: 1.1; letter-spacing: -.02em; }
+  .robot-points li.w .n { color: var(--warn); }
+  .robot-points h3 { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+  .robot-points p { color: var(--ink-3); font-size: 15px; }
+  .robot-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 56px; counter-reset: rf; }
+  .robot-flow li { list-style: none; position: relative; padding: 18px 20px; border-radius: 14px; background: var(--holo-soft); font-size: 14px; color: var(--ink-2); }
+  .robot-flow li b { display: block; font-size: 15px; color: var(--ink); margin-bottom: 2px; }
+  .robot-flow li::before { counter-increment: rf; content: "STEP " counter(rf); display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; color: var(--holo); margin-bottom: 6px; }
+  .robot-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  @media (max-width: 1024px) { .robot-wrap { grid-template-columns: 1fr; gap: 36px; } .robot-flow { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .robot-flow { grid-template-columns: 1fr; } .robot-visual { aspect-ratio: 4 / 3; } .robot-visual .rl-chip { font-size: 11.5px; padding: 6px 10px; } .robot-visual .rl-link { font-size: 12px; padding: 10px 12px; white-space: nowrap; } .robot-visual .rl-mid { display: none; } .robot-points li { grid-template-columns: 38px 1fr; padding: 18px; } }
+  @media (prefers-reduced-motion: reduce) { .robot-visual .rl-line, .robot-visual .rl-chip i { animation: none; } }
 </style>
 </head>
 <body>
@@ -598,6 +626,7 @@
       <li><a href="#lineup">제품</a></li>
       <li><a href="#features">기능</a></li>
       <li><a href="#usage">사용 모습</a></li>
+      <li><a href="#robot">로봇 연동</a></li>
       <li><a href="#pricing">가격</a></li>
       <li><a href="simulator.html" class="sim-link" target="_blank" rel="noopener" aria-label="시뮬레이터 (새 창에서 열림)">시뮬레이터<svg class="ext-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
       <li><a href="#contact" class="cta-link">도입 문의</a></li>
@@ -869,10 +898,73 @@
       <li><b>현장 · 설계 · 시공</b>기기를 놓고 건물을 설계한 뒤 홀로그램 시공 과정을 봅니다.</li>
       <li><b>재해 대응 훈련</b>강풍·호우·지진 상황에서 제한 시간 안에 올바른 조치를 고릅니다.</li>
       <li><b>AI 분석</b>오차 검출과 구조 안전 결과를 3D로 확인합니다.</li>
+      <li><b>로봇 연동</b>안경과 산업용 로봇을 연결해 조적·양생 작업을 지시합니다.</li>
     </ul>
     <div class="sim-actions reveal">
       <a href="simulator.html" class="btn btn-primary">시뮬레이터 페이지로 이동 →</a>
     </div>
+  </div>
+</section>
+
+<!-- ========== 5-2. Robot Link ========== -->
+<section id="robot" class="soft">
+  <div class="container">
+    <div class="robot-wrap">
+      <div class="robot-visual reveal">
+        <img src="images/robot-link.webp" width="1280" height="720" alt="흰색 소형 장비(LITE)와 다리가 달린 검은색 대형 장비(PRO)가 나란히 서 있는 모습" loading="lazy" decoding="async">
+        <span class="rl-chip lite"><i></i>LITE · 인테리어·소형 현장</span>
+        <span class="rl-chip pro"><i></i>PRO · 대형 건설 현장</span>
+        <div class="rl-link" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="13" r="3.5"/><circle cx="17.5" cy="13" r="3.5"/><path d="M10 13h4M3 13V9.5L5 7M21 13V9.5L19 7"/></svg>
+          스마트 안경
+          <span class="rl-line"></span>
+          <span class="rl-mid">설계도 좌표 · 작업 지시</span>
+          <span class="rl-line rl-mid"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="14" height="10" rx="2"/><path d="M12 3v4M9 11v1M15 11v1M8 17v4M16 17v4"/></svg>
+          현장 로봇
+        </div>
+      </div>
+      <div>
+        <div class="sec-head reveal" style="margin-bottom:0">
+          <span class="eyebrow">Robot Link</span>
+          <h2 class="title">안경이 보는 설계도를<br>현장 로봇이 그대로 시공합니다</h2>
+          <p class="lead">Arch Intelligence 안경은 현장의 산업용 로봇과 연결됩니다. 작업자가 보고 있는 홀로그램 청사진이 그대로 로봇의 작업 좌표가 되고, 로봇의 진행 상황은 다시 안경 화면에 표시됩니다.</p>
+        </div>
+        <ol class="robot-points">
+          <li class="reveal delay-1">
+            <span class="n">01</span>
+            <div>
+              <h3>설계도 좌표 공유</h3>
+              <p>안경이 인식한 설계도 좌표를 로봇에 실시간으로 보내, 로봇이 도면과 같은 위치에서 작업합니다.</p>
+            </div>
+          </li>
+          <li class="reveal delay-2">
+            <span class="n">02</span>
+            <div>
+              <h3>시선·손짓으로 작업 지시</h3>
+              <p>바라보고 가리킨 위치로 로봇이 이동해 먹매김, 천공, 자재 운반, 블록 조적을 맡습니다.</p>
+            </div>
+          </li>
+          <li class="w reveal delay-3">
+            <span class="n">03</span>
+            <div>
+              <h3>안전 거리 자동 정지</h3>
+              <p>작업자가 로봇 작업 반경에 가까워지면 경고 후 로봇을 즉시 멈추고, 안경에서 비상 정지도 할 수 있습니다.</p>
+            </div>
+          </li>
+        </ol>
+        <div class="robot-actions reveal">
+          <a href="simulator.html#robot" class="btn btn-primary">로봇 연동 시뮬레이션 해보기 →</a>
+          <a href="#contact" class="btn btn-outline">도입 상담 신청</a>
+        </div>
+      </div>
+    </div>
+    <ol class="robot-flow reveal">
+      <li><b>로봇 검색</b>안경이 주변의 산업용 로봇을 찾습니다.</li>
+      <li><b>보안 페어링</b>작업자 인증 후 암호화된 연결을 맺습니다.</li>
+      <li><b>도면 · 작업 전송</b>홀로그램 청사진을 로봇 좌표로 바꿔 보냅니다.</li>
+      <li><b>작업 · 상태 보고</b>로봇이 시공하고 진행 상황을 현장 전체가 함께 봅니다.</li>
+    </ol>
   </div>
 </section>
 
@@ -1090,6 +1182,7 @@
         <li><a href="#lineup">제품</a></li>
         <li><a href="#features">기능</a></li>
         <li><a href="#usage">사용 모습</a></li>
+        <li><a href="#robot">로봇 연동</a></li>
         <li><a href="#pricing">가격</a></li>
         <li><a href="simulator.html" target="_blank" rel="noopener">시뮬레이터</a></li>
         <li><a href="#contact">도입 문의</a></li>
