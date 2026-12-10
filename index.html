@@ -370,9 +370,6 @@
   .tool:hover { border-color: var(--holo); color: var(--holo); }
   .tool[aria-pressed="true"] { background: var(--holo); border-color: var(--holo); color: #fff; }
   .tool.sq { padding: 0; width: 40px; }
-  .presets { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.82); border: 1px solid var(--line); backdrop-filter: blur(8px); }
-  .presets button { border: 0; background: transparent; font-family: inherit; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--ink-3); padding: 6px 9px; border-radius: 10px; cursor: pointer; transition: .2s; }
-  .presets button:hover, .presets button.on { background: var(--holo); color: #fff; }
   .stage:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; border: 0; }
   .stage:-webkit-full-screen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; border: 0; }
 
@@ -417,8 +414,6 @@
     .type-tabs button { padding: 5px 12px; }
     .tools { left: 12px; right: 12px; bottom: 12px; }
     .tool { padding: 0; width: 40px; }
-    .presets { right: 8px; gap: 2px; padding: 3px; }
-    .presets button { font-size: 10px; padding: 4px 6px; }
     .spec-card { padding: 28px 22px; }
   }
 
@@ -721,15 +716,6 @@
             <button class="tool sq" id="btnReset" title="시점 초기화" aria-label="시점 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
             <button class="tool sq" id="btnFull" title="전체 화면" aria-label="전체 화면" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
           </div>
-        </div>
-        <div class="presets" role="group" aria-label="시점 프리셋">
-          <button type="button" data-preset="front">FRONT</button>
-          <button type="button" data-preset="back">BACK</button>
-          <button type="button" data-preset="left">LEFT</button>
-          <button type="button" data-preset="right">RIGHT</button>
-          <button type="button" data-preset="top">TOP</button>
-          <button type="button" data-preset="bottom">BOTTOM</button>
-          <button type="button" data-preset="q">3/4</button>
         </div>
       </div>
 
@@ -1932,16 +1918,7 @@
       camera.position.copy(controls.target).addScaledVector(dir, THREE.MathUtils.lerp(tween.r0, tween.r1, e));
       if (k === 1) tween = null;
     }
-    const PRESETS = {
-      front: [0, 0.08, 1], back: [0, 0.12, -1], left: [-1, 0.08, 0], right: [1, 0.08, 0],
-      top: [0, 1, 0.02], bottom: [0, -1, 0.02], q: [HOME.x, HOME.y, HOME.z],
-    };
-    stage.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
-      stage.querySelectorAll('[data-preset]').forEach(x => x.classList.toggle('on', x === b));
-      flyTo(new THREE.Vector3(...PRESETS[b.dataset.preset]), undefined, ORIGIN);
-    }));
     document.getElementById('btnReset').addEventListener('click', () => {
-      stage.querySelectorAll('[data-preset]').forEach(x => x.classList.remove('on'));
       flyTo(HOME, HOME.length(), ORIGIN);
     });
     // 더블클릭: 제품 중심으로 되돌리기 (보는 방향은 유지)
